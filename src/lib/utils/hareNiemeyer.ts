@@ -80,13 +80,22 @@ export function calculateExactPercentages(
   }
 
   const intermediate = merged.map((option, index) => {
-    const exact = (option.voteCount / totalVotes) * targetSum;
+    // MATH-01: identical quotas can be produced by different divisions, and
+    // IEEE-754 rounds each one independently. With counts [1, 4, 1] the three
+    // true remainders are all exactly 2/3, yet `1/6*1000 - 166` and
+    // `4/6*1000 - 666` do not land on the same bits: the raw comparison ranked
+    // the third option above the second and handed it the leftover unit,
+    // producing 16.7/66.6/16.7 instead of the documented input-order tie-break
+    // 16.7/66.7/16.6. Quantising both the quota and the remainder to 10 decimal
+    // places makes equal quotas compare equal, so the ordering rule in the
+    // header is what actually decides the last unit.
+    const exact = Number(((option.voteCount / totalVotes) * targetSum).toFixed(10));
     const floor = Math.floor(exact);
     return {
       id: option.id,
       index,
       floor,
-      remainder: exact - floor,
+      remainder: Number((exact - floor).toFixed(10)),
     };
   });
 

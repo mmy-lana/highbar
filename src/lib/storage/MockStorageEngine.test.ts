@@ -427,3 +427,157 @@ describe('MockStorageEngine reset', () => {
     expect(readStoredOptions(storage)).toHaveLength(initialMockOptions.length);
   });
 });
+
+/** Storage double that fails writes to one key, either softly or by throwing. */
+function createFailingStorage(
+  base: KVStorage,
+  failOn: string,
+  mode: 'return-false' | 'throw',
+): KVStorage {
+  return {
+    isPersistent: base.isPersistent,
+    label: `${base.label}-failing`,
+    getItem: (key) => base.getItem(key),
+    setItem: (key, value) => {
+      if (key === failOn) {
+        if (mode === 'throw') {
+          throw new Error('QuotaExceededError: simulated');
+        }
+        return false;
+      }
+      return base.setItem(key, value);
+    },
+    removeItem: (key) => base.removeItem(key),
+    keys: () => base.keys(),
+  };
+}
+
+function snapshotState(target: KVStorage): Record<string, string | null> {
+  return {
+    polls: target.getItem(MOCK_STORE_KEYS.polls),
+    options: target.getItem(MOCK_STORE_KEYS.options),
+    votes: target.getItem(MOCK_STORE_KEYS.votes),
+    version: target.getItem(MOCK_STORE_KEYS.version),
+  };
+}
+
+describe('MockStorageEngine transactional writes (DATA-02)', () => {
+  async function seedBase(): Promise<{ readonly base: KVStorage; readonly pollId: string; readonly optionId: string }> {
+    const base = createMemoryStorage();
+    const seeder = new MockStorageEngine({
+      storage: base,
+      now: () => FIXED_NOW,
+      channelName: `seed-channel-${Math.random().toString(36).slice(2)}`,
+    });
+    await seeder.initialize();
+    const poll = await seeder.getPoll(DEFAULT_POLL_SLUG, VOTER);
+    await seeder.dispose();
+    if (!poll) {
+      throw new Error('Seed data did not produce the default poll');
+    }
+    return { base, pollId: poll.id, optionId: poll.options[0]?.id ?? '' };
+  }
+
+  it('restores polls, options, votes and version when a write returns false', async () => {
+    const { base, pollId, optionId } = await seedBase();
+    const before = snapshotState(base);
+
+    const engine = new MockStorageEngine({
+      storage: createFailingStorage(base, MOCK_STORE_KEYS.votes, 'return-false'),
+      now: () => FIXED_NOW,
+      autoSeed: false,
+      channelName: `fail-channel-${Math.random().toString(36).slice(2)}`,
+    });
+    await engine.initialize();
+
+    await expect(
+      engine.castVote({ pollId, optionIds: [optionId], voterFingerprint: VOTER }),
+    ).rejects.toSatisfy(
+      (error: unknown) => isStorageError(error) && error.code === 'storage-unavailable',
+    );
+
+    // The counters had already been written when the vote records were refused.
+    expect(snapshotState(base)).toEqual(before);
+    await engine.dispose();
+  });
+
+  it('restores the previous state when a write throws', async () => {
+    const { base, pollId, optionId } = await seedBase();
+    const before = snapshotState(base);
+
+    const engine = new MockStorageEngine({
+      storage: createFailingStorage(base, MOCK_STORE_KEYS.options, 'throw'),
+      now: () => FIXED_NOW,
+      autoSeed: false,
+      channelName: `throw-channel-${Math.random().toString(36).slice(2)}`,
+    });
+    await engine.initialize();
+
+    await expect(
+      engine.castVote({ pollId, optionIds: [optionId], voterFingerprint: VOTER }),
+    ).rejects.toSatisfy(
+      (error: unknown) => isStorageError(error) && error.code === 'storage-unavailable',
+    );
+
+    expect(snapshotState(base)).toEqual(before);
+    await engine.dispose();
+  });
+
+  it('never leaves the tally ahead of the audit trail', async () => {
+    const { base, pollId, optionId } = await seedBase();
+    const engine = new MockStorageEngine({
+      storage: createFailingStorage(base, MOCK_STORE_KEYS.votes, 'return-false'),
+      now: () => FIXED_NOW,
+      autoSeed: false,
+      channelName: `consistency-channel-${Math.random().toString(36).slice(2)}`,
+    });
+    await engine.initialize();
+
+    await expect(
+      engine.castVote({ pollId, optionIds: [optionId], voterFingerprint: VOTER }),
+    ).rejects.toThrow();
+
+    const options = readStoredOptions(base);
+    const votes = JSON.parse(base.getItem(MOCK_STORE_KEYS.votes) ?? '[]') as readonly { optionId: string }[];
+    options.forEach((option) => {
+      const recorded = votes.filter((vote) => vote.optionId === option.id).length;
+      expect(option.voteCount).toBe(recorded);
+    });
+    expect(engine.countVoteRecords()).toBe(initialMockVotes.length);
+    await engine.dispose();
+  });
+
+  it('still writes atomically once the storage recovers', async () => {
+    const { base, pollId, optionId } = await seedBase();
+    const before = snapshotState(base);
+    let failing = true;
+
+    const flaky: KVStorage = {
+      isPersistent: base.isPersistent,
+      label: `${base.label}-flaky`,
+      getItem: (key) => base.getItem(key),
+      setItem: (key, value) => (failing && key === MOCK_STORE_KEYS.votes ? false : base.setItem(key, value)),
+      removeItem: (key) => base.removeItem(key),
+      keys: () => base.keys(),
+    };
+
+    const engine = new MockStorageEngine({
+      storage: flaky,
+      now: () => FIXED_NOW,
+      autoSeed: false,
+      channelName: `flaky-channel-${Math.random().toString(36).slice(2)}`,
+    });
+    await engine.initialize();
+
+    await expect(
+      engine.castVote({ pollId, optionIds: [optionId], voterFingerprint: VOTER }),
+    ).rejects.toThrow();
+    expect(snapshotState(base)).toEqual(before);
+
+    failing = false;
+    const receipt = await engine.castVote({ pollId, optionIds: [optionId], voterFingerprint: VOTER });
+    expect(receipt.optionIds).toEqual([optionId]);
+    expect(engine.countVoteRecords()).toBe(initialMockVotes.length + 1);
+    await engine.dispose();
+  });
+});

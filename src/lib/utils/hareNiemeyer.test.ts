@@ -165,3 +165,33 @@ describe('sumPercentages / isExactHundred / formatPercentage', () => {
     expect(formatPercentage(12.3456, 2)).toBe('12.35');
   });
 });
+
+describe('calculateExactPercentages — IEEE-754 determinism (MATH-01)', () => {
+  it('awards the leftover unit by input order when the remainders are genuinely tied', () => {
+    // Counts [1, 4, 1] over 6 ballots give every option the same true remainder
+    // of 2/3, so the documented tie-break must award the two leftover units to
+    // options 1 and 2. Raw floats disagreed (1/6 and 4/6 round to different
+    // bits) and produced 16.7 / 66.6 / 16.7 with the unit going to option 3.
+    const values = percentageValues(votes(1, 4, 1), 1);
+    expect(values).toEqual([16.7, 66.7, 16.6]);
+    expect(sumPercentages(values, 1)).toBe(100);
+  });
+
+  it('is stable under reversal of the tied option positions', () => {
+    // The mirrored input must mirror the outcome, which only holds if equal
+    // remainders compare equal instead of being ranked by rounding noise.
+    expect(percentageValues(votes(4, 1, 1), 1)).toEqual([66.7, 16.7, 16.6]);
+    expect(percentageValues(votes(1, 1, 10), 1)).toEqual([8.4, 8.3, 83.3]);
+  });
+
+  it('keeps every reachable distribution summing to exactly 100', () => {
+    for (let total = 1; total <= 60; total += 1) {
+      for (let first = 0; first <= total; first += 1) {
+        for (let second = 0; first + second <= total; second += 1) {
+          const values = percentageValues(votes(first, second, total - first - second), 1);
+          expect(sumPercentages(values, 1)).toBe(100);
+        }
+      }
+    }
+  });
+});

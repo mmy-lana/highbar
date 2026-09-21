@@ -327,7 +327,11 @@ export class SupabaseDriver implements StorageDriver {
       p_poll_id: poll.id,
       p_option_ids: selections,
       p_voter_fingerprint: payload.voterFingerprint,
-      p_user_id: payload.userId ?? null,
+      // DATA-03: Postgres raises 22P02 for '' cast to uuid, which would abort the
+      // whole RPC. Blank or whitespace-only identities collapse to NULL. The
+      // server ignores this value outright and attributes the ballot from the
+      // verified JWT claim (SEC-02).
+      p_user_id: payload.userId && payload.userId.trim() !== '' ? payload.userId.trim() : null,
     });
 
     if (error) {
@@ -356,26 +360,31 @@ export class SupabaseDriver implements StorageDriver {
     const category = sanitizeText(payload.category);
     const maxChoices = payload.allowMultiple ? Math.max(1, Math.trunc(payload.maxChoices)) : 1;
 
+    const optionPayload = payload.options.map((option, index) => ({
+      text: sanitizeText(option.text),
+      color_token: ensureColorToken(option.colorToken, index),
+      order_index: index,
+    }));
+
     let created: { readonly id: string; readonly slug: string } | null = null;
     let lastError: PostgrestError | null = null;
 
     for (let attempt = 0; attempt < SLUG_ATTEMPTS && created === null; attempt += 1) {
       const slug = generatePollSlug(title, createEntropyToken(6));
-      const { data, error } = await this.client
-        .from('polls')
-        .insert({
-          title,
-          description,
-          category,
-          slug,
-          expires_at: payload.expiresAt,
-          allow_multiple: payload.allowMultiple,
-          max_choices: maxChoices,
-          require_auth: false,
-          total_votes: 0,
-        })
-        .select('id, slug')
-        .single();
+
+      // SEC-01/DATA-01: poll and options are written by one SECURITY DEFINER
+      // function, so a failure cannot leave a poll with no options behind (the
+      // old two-step insert relied on a client-side rollback that RLS denied).
+      const { data, error } = await this.client.rpc('create_poll_with_options', {
+        p_title: title,
+        p_description: description,
+        p_category: category,
+        p_slug: slug,
+        p_expires_at: payload.expiresAt,
+        p_allow_multiple: payload.allowMultiple,
+        p_max_choices: maxChoices,
+        p_options: optionPayload,
+      });
 
       if (error) {
         lastError = error;
@@ -383,12 +392,23 @@ export class SupabaseDriver implements StorageDriver {
         if (error.code === '23505') {
           continue;
         }
+        if (isMissingRpcError(error)) {
+          throw new StorageError(
+            'storage-unavailable',
+            'Live poll authoring requires the latest database migration (create_poll_with_options).',
+            { cause: error },
+          );
+        }
         throw new StorageError('network-error', `Could not create the poll: ${error.message}`, { cause: error });
       }
 
-      const row = data as { id?: unknown; slug?: unknown } | null;
-      if (row && typeof row.id === 'string' && typeof row.slug === 'string') {
-        created = { id: row.id, slug: row.slug };
+      const rows: unknown = data;
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      if (row !== null && typeof row === 'object') {
+        const candidate = row as { readonly poll_id?: unknown; readonly slug?: unknown };
+        if (typeof candidate.poll_id === 'string' && typeof candidate.slug === 'string') {
+          created = { id: candidate.poll_id, slug: candidate.slug };
+        }
       }
     }
 
@@ -399,27 +419,6 @@ export class SupabaseDriver implements StorageDriver {
           ? `Could not reserve a unique poll URL: ${lastError.message}`
           : 'Could not reserve a unique poll URL. Please retry.',
       );
-    }
-
-    const optionRows = payload.options.map((option, index) => ({
-      poll_id: created.id,
-      text: sanitizeText(option.text),
-      order_index: index,
-      color_token: ensureColorToken(option.colorToken, index),
-      vote_count: 0,
-    }));
-
-    const { error: optionError } = await this.client.from('poll_options').insert(optionRows);
-    if (optionError) {
-      // Best-effort rollback so a half-created poll never shows up in the dashboard.
-      try {
-        await this.client.from('polls').delete().eq('id', created.id);
-      } catch {
-        // RLS may forbid the delete; the surfaced error below is what matters.
-      }
-      throw new StorageError('network-error', `Poll options could not be saved: ${optionError.message}`, {
-        cause: optionError,
-      });
     }
 
     return { pollId: created.id, slug: created.slug };
@@ -565,26 +564,58 @@ export class SupabaseDriver implements StorageDriver {
   }
 
   private async loadVoterSelections(pollId: string, voterFingerprint: string): Promise<readonly string[]> {
-    if (voterFingerprint.trim() === '') {
+    const fingerprint = voterFingerprint.trim();
+    if (fingerprint === '') {
       return [];
     }
-    const { data, error } = await this.client
-      .from('votes')
-      .select('option_id')
-      .eq('poll_id', pollId)
-      .eq('voter_fingerprint', voterFingerprint);
+
+    // DATA-01: `public.votes` has no client-facing SELECT policy and must not get
+    // one, so the previous direct table read always returned zero rows and
+    // `hasUserVoted` was false on every reload — the booth offered a ballot the
+    // server would then reject. The SECURITY DEFINER RPC resolves exactly one
+    // fingerprint without exposing the audit trail.
+    const { data, error } = await this.client.rpc('get_voter_ballot', {
+      p_poll_id: pollId,
+      p_voter_fingerprint: fingerprint,
+    });
 
     if (error) {
-      // Ballot de-duplication is enforced by the `cast_ballot` RPC, which runs as
-      // the table owner; a missing SELECT policy on `public.votes` only hides the
-      // voter's own history from this convenience lookup.
+      // De-duplication is still enforced inside `cast_ballot`; a failed lookup
+      // only degrades the "you already voted" affordance.
       return [];
     }
 
-    return ((data ?? []) as { readonly option_id?: unknown }[])
-      .map((row) => (typeof row.option_id === 'string' ? row.option_id : null))
-      .filter((optionId): optionId is string => optionId !== null);
+    const rows: unknown = data;
+    return toOptionIdList(rows);
   }
+}
+
+/** Normalises the `get_voter_ballot` result set (or a bare option id list) to ids. */
+function toOptionIdList(rows: unknown): readonly string[] {
+  if (!Array.isArray(rows)) {
+    return [];
+  }
+
+  return rows
+    .map((row: unknown): string | null => {
+      if (typeof row === 'string') {
+        return row;
+      }
+      if (row !== null && typeof row === 'object' && 'option_id' in row) {
+        const value = (row as { readonly option_id?: unknown }).option_id;
+        return typeof value === 'string' ? value : null;
+      }
+      return null;
+    })
+    .filter((optionId): optionId is string => optionId !== null);
+}
+
+/** True when PostgREST cannot see the RPC, i.e. the migration has not been applied. */
+function isMissingRpcError(error: PostgrestError): boolean {
+  if (error.code === 'PGRST202') {
+    return true;
+  }
+  return /could not find the function|function .* does not exist/i.test(error.message ?? '');
 }
 
 function performanceNow(): number {

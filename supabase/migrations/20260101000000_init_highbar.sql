@@ -15,6 +15,13 @@
 --     `cast_ballot` is SECURITY DEFINER and writes as the table owner, so it is
 --     the only path that can record a ballot.
 --   * Foreign keys into `auth.users` are added only when that schema exists.
+--   * SEC-02: `cast_ballot` derives vote attribution from `auth.uid()` and
+--     ignores the client-supplied `p_user_id` parameter.
+--   * SEC-01/DATA-01: `get_voter_ballot` resolves one fingerprint's ballot
+--     without exposing `public.votes`, and `create_poll_with_options` writes a
+--     poll and its options atomically. Both are SECURITY DEFINER with a pinned
+--     `search_path`, and EXECUTE is revoked from PUBLIC before the explicit role
+--     grants are applied.
 -- =============================================================================
 
 begin;
@@ -137,7 +144,14 @@ declare
   v_max_choices smallint;
   v_selection_count integer;
   v_opt_id uuid;
+  v_user_id uuid;
 begin
+  -- SEC-02: never trust a client-supplied identity. Attribution comes from the
+  -- verified JWT claim; `p_user_id` is retained in the signature for backwards
+  -- compatibility with already-deployed clients and is deliberately ignored, so
+  -- a caller cannot pin a ballot on another user's account.
+  v_user_id := auth.uid();
+
   if p_voter_fingerprint is null or char_length(trim(p_voter_fingerprint)) < 16 then
     raise exception 'A valid voter fingerprint is required';
   end if;
@@ -198,7 +212,7 @@ begin
   foreach v_opt_id in array p_option_ids
   loop
     insert into public.votes (poll_id, option_id, user_id, voter_fingerprint)
-    values (p_poll_id, v_opt_id, p_user_id, p_voter_fingerprint);
+    values (p_poll_id, v_opt_id, v_user_id, p_voter_fingerprint);
 
     update public.poll_options
     set vote_count = vote_count + 1
@@ -215,6 +229,145 @@ begin
   where id = p_poll_id;
 end;
 $$;
+
+-- 7b. VOTER BALLOT LOOKUP RPC -------------------------------------------------
+-- SEC-01/DATA-01: the dashboard resolves `hasUserVoted` after a reload, but
+-- `public.votes` has no client-facing SELECT policy and must never get one — a
+-- `using (true)` policy would expose every voter's audit trail (fingerprints and
+-- timestamps) to any anonymous caller. This function discloses only the option
+-- ids recorded for the single fingerprint the caller already supplied.
+create or replace function public.get_voter_ballot(
+  p_poll_id uuid,
+  p_voter_fingerprint text
+)
+returns table (option_id uuid)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select v.option_id
+  from public.votes v
+  where v.poll_id = p_poll_id
+    and v.voter_fingerprint = p_voter_fingerprint
+    and p_voter_fingerprint is not null
+    and char_length(trim(p_voter_fingerprint)) >= 16
+  order by v.created_at asc;
+$$;
+
+-- CREATE FUNCTION grants EXECUTE to PUBLIC implicitly. Revoke it so the explicit
+-- role grants in section 10 are the complete grant surface.
+revoke all on function public.get_voter_ballot(uuid, text) from public;
+
+-- 7c. ATOMIC POLL AUTHORING RPC ----------------------------------------------
+-- SEC-01/DATA-01: `public.poll_options` has no blanket INSERT policy (see
+-- section 9), so authoring runs through this SECURITY DEFINER function. Poll and
+-- options are inserted in one transaction: a rejected option can no longer leave
+-- a poll behind with zero options, which the previous client-side two-step
+-- insert could not prevent because RLS refused the compensating delete.
+create or replace function public.create_poll_with_options(
+  p_title text,
+  p_description text,
+  p_category text,
+  p_slug text,
+  p_expires_at timestamptz,
+  p_allow_multiple boolean,
+  p_max_choices integer,
+  p_options jsonb
+)
+returns table (poll_id uuid, slug text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_poll_id uuid;
+  v_slug text;
+  v_option_count integer;
+  v_max_choices smallint;
+  v_option jsonb;
+  v_option_text text;
+  v_color_token text;
+  v_index integer := 0;
+begin
+  -- Server-side validation is authoritative; the client mirror exists only to
+  -- give the operator instant feedback.
+  if p_title is null or char_length(trim(p_title)) < 3 or char_length(p_title) > 200 then
+    raise exception 'A poll question between 3 and 200 characters is required';
+  end if;
+
+  if p_slug is null or char_length(p_slug) > 80 or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then
+    raise exception 'A valid poll slug is required';
+  end if;
+
+  if p_expires_at is not null and p_expires_at <= now() then
+    raise exception 'The closing time must be in the future';
+  end if;
+
+  if p_options is null or jsonb_typeof(p_options) <> 'array' then
+    raise exception 'Poll options must be a JSON array';
+  end if;
+
+  v_option_count := jsonb_array_length(p_options);
+  if v_option_count < 2 or v_option_count > 8 then
+    raise exception 'A poll requires between 2 and 8 options';
+  end if;
+
+  v_max_choices := coalesce(p_max_choices, 1);
+  if v_max_choices < 1 then
+    raise exception 'max_choices must be at least 1';
+  end if;
+  if not coalesce(p_allow_multiple, false) then
+    v_max_choices := 1;
+  elsif v_max_choices > v_option_count then
+    v_max_choices := v_option_count::smallint;
+  end if;
+
+  insert into public.polls (
+    title, description, category, slug, expires_at,
+    allow_multiple, max_choices, require_auth, created_by, total_votes
+  )
+  values (
+    trim(p_title),
+    coalesce(trim(p_description), ''),
+    coalesce(nullif(trim(p_category), ''), 'General'),
+    p_slug,
+    p_expires_at,
+    coalesce(p_allow_multiple, false),
+    v_max_choices,
+    false,
+    auth.uid(),
+    0
+  )
+  returning polls.id, polls.slug into v_poll_id, v_slug;
+
+  for v_option in select value from jsonb_array_elements(p_options)
+  loop
+    if jsonb_typeof(v_option) <> 'object' then
+      raise exception 'Each poll option must be a JSON object';
+    end if;
+
+    v_option_text := trim(coalesce(v_option ->> 'text', ''));
+    if char_length(v_option_text) < 1 or char_length(v_option_text) > 160 then
+      raise exception 'Option % must contain between 1 and 160 characters', v_index + 1;
+    end if;
+
+    v_color_token := coalesce(v_option ->> 'color_token', '');
+    if v_color_token !~ '^#[0-9A-Fa-f]{6}$' then
+      v_color_token := '#00F0FF';
+    end if;
+
+    insert into public.poll_options (poll_id, text, order_index, vote_count, color_token)
+    values (v_poll_id, v_option_text, v_index, 0, v_color_token);
+
+    v_index := v_index + 1;
+  end loop;
+
+  return query select v_poll_id, v_slug;
+end;
+$$;
+
+revoke all on function public.create_poll_with_options(text, text, text, text, timestamptz, boolean, integer, jsonb) from public;
 
 -- 8. REALTIME PUBLICATION -----------------------------------------------------
 do $$
@@ -263,8 +416,26 @@ create policy "Poll creators can update their own polls"
 
 -- `public.votes` deliberately has no client-facing policy: ballots are only
 -- written through the SECURITY DEFINER `cast_ballot` function, which keeps the
--- counters and the audit trail in lockstep. Add a narrow SELECT policy here if
--- the deployment needs the per-voter ballot history lookup to be server-side.
+-- counters and the audit trail in lockstep. Voters read their own ballot through
+-- `get_voter_ballot`, not through the table.
+
+-- SEC-01: option inserts are scoped to the poll's creator. The blanket variant
+-- (`exists (select 1 from polls p where p.id = poll_id)`) was rejected: it only
+-- proves the parent poll exists, so any anonymous client could append options to
+-- somebody else's poll, inflating its ballot surface and skewing its
+-- percentages. Anonymous authoring is served by `create_poll_with_options`.
+drop policy if exists "Poll creators can add options to their own polls" on public.poll_options;
+create policy "Poll creators can add options to their own polls"
+  on public.poll_options for insert
+  with check (
+    exists (
+      select 1
+      from public.polls p
+      where p.id = poll_id
+        and p.created_by is not null
+        and p.created_by = auth.uid()
+    )
+  );
 
 -- 10. GRANTS ------------------------------------------------------------------
 -- Supabase ships the anon/authenticated/service_role roles; a vanilla Postgres
@@ -282,6 +453,11 @@ begin
       execute format('grant insert on public.polls to %I', v_role);
       execute format('grant insert on public.poll_options to %I', v_role);
       execute format('grant execute on function public.cast_ballot(uuid, uuid[], text, uuid) to %I', v_role);
+      execute format('grant execute on function public.get_voter_ballot(uuid, text) to %I', v_role);
+      execute format(
+        'grant execute on function public.create_poll_with_options(text, text, text, text, timestamptz, boolean, integer, jsonb) to %I',
+        v_role
+      );
     end if;
   end loop;
 

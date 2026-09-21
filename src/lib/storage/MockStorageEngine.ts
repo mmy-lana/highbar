@@ -492,19 +492,56 @@ export class MockStorageEngine implements StorageDriver {
     return this.readArray<MockVoteRecord>(MOCK_STORE_KEYS.votes, isMockVoteRecord);
   }
 
+  /**
+   * DATA-02: the four keys are a single logical record, so the write is staged
+   * as a transaction. If any `setItem` returns false (quota exceeded) or throws
+   * (storage disabled mid-write, Safari private mode), every key is restored to
+   * its pre-write value before the error escapes. Without the rollback a failed
+   * ballot could persist the incremented `poll_options` counters while leaving
+   * `votes` stale, permanently desynchronising the tally from its audit trail.
+   */
   private writeState(state: MockStoreState): void {
-    let accepted = true;
-    accepted = this.storage.setItem(MOCK_STORE_KEYS.polls, JSON.stringify(state.polls)) && accepted;
-    accepted = this.storage.setItem(MOCK_STORE_KEYS.options, JSON.stringify(state.options)) && accepted;
-    accepted = this.storage.setItem(MOCK_STORE_KEYS.votes, JSON.stringify(state.votes)) && accepted;
-    accepted = this.storage.setItem(MOCK_STORE_KEYS.version, String(SEED_SCHEMA_VERSION)) && accepted;
+    const rejectionMessage =
+      'Browser storage rejected the write (quota exceeded or storage disabled). Clear site data or switch to the live engine.';
 
-    if (!accepted) {
-      throw new StorageError(
-        'storage-unavailable',
-        'Browser storage rejected the write (quota exceeded or storage disabled). Clear site data or switch to the live engine.',
-      );
+    const nextEntries: readonly (readonly [string, string])[] = [
+      [MOCK_STORE_KEYS.polls, JSON.stringify(state.polls)],
+      [MOCK_STORE_KEYS.options, JSON.stringify(state.options)],
+      [MOCK_STORE_KEYS.votes, JSON.stringify(state.votes)],
+      [MOCK_STORE_KEYS.version, String(SEED_SCHEMA_VERSION)],
+    ];
+
+    const snapshot: readonly (readonly [string, string | null])[] = nextEntries.map(
+      ([key]) => [key, this.storage.getItem(key)] as const,
+    );
+
+    try {
+      nextEntries.forEach(([key, value]) => {
+        if (!this.storage.setItem(key, value)) {
+          throw new StorageError('storage-unavailable', rejectionMessage);
+        }
+      });
+    } catch (error) {
+      this.restoreSnapshot(snapshot);
+      throw error instanceof StorageError
+        ? error
+        : toStorageError(error, 'storage-unavailable', rejectionMessage);
     }
+  }
+
+  /** Best-effort restore of the pre-write snapshot; never masks the original error. */
+  private restoreSnapshot(snapshot: readonly (readonly [string, string | null])[]): void {
+    snapshot.forEach(([key, previousValue]) => {
+      try {
+        if (previousValue === null) {
+          this.storage.removeItem(key);
+        } else {
+          this.storage.setItem(key, previousValue);
+        }
+      } catch {
+        // The backing store is already failing; rollback cannot do better.
+      }
+    });
   }
 
   private resolveUniqueSlug(baseSlug: string, polls: readonly Poll[]): string {
