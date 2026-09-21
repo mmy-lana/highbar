@@ -185,7 +185,7 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-sm font-black text-white hover:border-accent-crimson hover:text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+            className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-sm font-black text-white hover:border-accent-crimson hover:text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
           >
             ✕
           </button>

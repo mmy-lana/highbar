@@ -1,0 +1,274 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PollWithResults } from '../../types';
+import { HybridDataService } from '../../lib/storage/HybridDataService';
+import { DEFAULT_POLL_SLUG } from '../../lib/seed/initialMockData';
+import { usePollRealtime } from '../../hooks/usePollRealtime';
+import { useStorageEngineStatus } from '../../hooks/useStorageEngineStatus';
+import { useVoteSubmission } from '../../hooks/useVoteSubmission';
+import { useVoterFingerprint } from '../../hooks/useVoterFingerprint';
+import { HighContrastButton } from '../primitives/HighContrastButton';
+import { StatusPulseBadge } from '../primitives/StatusPulseBadge';
+import { TabularNumericDisplay } from '../primitives/TabularNumericDisplay';
+import { StorageModeIndicator } from '../molecules/StorageModeIndicator';
+import { SharePollModal } from '../molecules/SharePollModal';
+import { EmptyStateDisplay } from './EmptyStateDisplay';
+import { PollDashboardView } from './PollDashboardView';
+import { PollCreationWizard } from '../organisms/PollCreationWizard';
+
+export interface PollDashboardShellProps {
+  readonly initialPollSlug?: string;
+  readonly service?: HybridDataService;
+  readonly showDeveloperControls?: boolean;
+}
+
+/**
+ * The assembled application shell: engine status, poll header, the dual-column
+ * voting/analytics grid, the live voter stream and the poll authoring wizard.
+ * Everything below this component is presentational; all data access flows
+ * through the hybrid service, so the shell behaves identically on the Supabase
+ * and offline engines.
+ */
+export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
+  initialPollSlug = DEFAULT_POLL_SLUG,
+  service,
+  showDeveloperControls = true,
+}) => {
+  const dataService = useMemo(() => service ?? HybridDataService.getInstance(), [service]);
+
+  const [activeSlug, setActiveSlug] = useState<string>(initialPollSlug);
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
+  const [confirmedPoll, setConfirmedPoll] = useState<PollWithResults | null>(null);
+  const [feedSignal, setFeedSignal] = useState<number>(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const { fingerprint, deviceSummary, isReady: isIdentityReady } = useVoterFingerprint();
+  const engine = useStorageEngineStatus(dataService);
+  const realtime = usePollRealtime(activeSlug, { fingerprint, service: dataService });
+
+  const submission = useVoteSubmission({
+    poll: realtime.poll,
+    fingerprint,
+    service: dataService,
+    onSuccess: (_receipt, confirmed) => {
+      setConfirmedPoll(confirmed);
+      setNotice('Ballot recorded. Live tallies update automatically.');
+      setFeedSignal((signal) => signal + 1);
+    },
+    onRejected: (message) => {
+      setNotice(message);
+    },
+  });
+
+  // The optimistic overlay wins while a write is in flight; the confirmed
+  // snapshot bridges the gap until the next authoritative read lands.
+  const poll = useMemo<PollWithResults | null>(() => {
+    if (submission.optimisticPoll !== null) {
+      return submission.optimisticPoll;
+    }
+    if (
+      confirmedPoll !== null &&
+      realtime.poll !== null &&
+      confirmedPoll.id === realtime.poll.id &&
+      !realtime.poll.hasUserVoted
+    ) {
+      return confirmedPoll;
+    }
+    return realtime.poll;
+  }, [confirmedPoll, realtime.poll, submission.optimisticPoll]);
+
+  useEffect(() => {
+    setConfirmedPoll(null);
+  }, [activeSlug]);
+
+  const { refetch } = realtime;
+  useEffect(() => {
+    if (submission.lastReceipt === null) {
+      return;
+    }
+    void refetch();
+  }, [refetch, submission.lastReceipt]);
+
+  const handleVote = useCallback(
+    (optionIds: readonly string[]): void => {
+      setNotice(null);
+      void submission.submitVote(optionIds);
+    },
+    [submission],
+  );
+
+  const handleShareUrl = useCallback((slug: string): string => {
+    const origin = typeof window === 'undefined' ? '' : window.location.origin;
+    const pathname = typeof window === 'undefined' ? '/' : window.location.pathname || '/';
+    return `${origin === '' ? '' : origin}${pathname}?poll=${encodeURIComponent(slug)}`;
+  }, []);
+
+  const loadBenchmarkPoll = useCallback((): void => {
+    setActiveSlug(DEFAULT_POLL_SLUG);
+    setNotice(null);
+  }, []);
+
+  const modeLabel =
+    engine.report.engine === 'supabase'
+      ? engine.report.mode === 'supabase-cloud'
+        ? 'Supabase live (cloud)'
+        : 'Supabase live (docker)'
+      : 'Offline simulation';
+  const isLive = engine.report.status === 'healthy';
+
+  return (
+    <div className="backdrop-grid flex min-h-screen flex-col bg-surface-obsidian text-white">
+      <header className="sticky top-0 z-40 border-b-2 border-border-high bg-surface-midnight/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden="true" className="inline-block h-3 w-3 animate-highbar-pulse bg-accent-cyan" />
+            <span className="truncate font-mono text-sm font-black uppercase tracking-wider">
+              Highbar // realtime poll engine
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {poll !== null && (
+              <span className="inline-flex items-baseline gap-1.5 border-2 border-border-high px-2.5 py-1">
+                <TabularNumericDisplay
+                  value={poll.totalSelections}
+                  size="md"
+                  tone="cyan"
+                  flashOnChange
+                  live
+                  ariaLabel={`${poll.totalSelections} live ballots`}
+                />
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-text-muted">live</span>
+              </span>
+            )}
+
+            <StatusPulseBadge
+              label={`Mode: ${modeLabel}`}
+              tone={isLive ? 'live' : engine.report.status === 'degraded' ? 'warning' : 'simulated'}
+              isPulsing={isLive}
+            />
+
+            <HighContrastButton
+              size="sm"
+              variant={isCreating ? 'secondary' : 'primary'}
+              onClick={() => setIsCreating((current) => !current)}
+            >
+              {isCreating ? 'View active poll' : '+ Create new poll'}
+            </HighContrastButton>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <StorageModeIndicator
+          report={engine.report}
+          isSwitching={engine.isSwitching}
+          activeOverride={engine.activeOverride}
+          showDeveloperControls={showDeveloperControls}
+          onRequestEngine={(kind) => void engine.requestEngine(kind)}
+          onRefresh={() => void engine.refresh({ force: true })}
+          onResetOfflineData={() => {
+            void engine.resetOfflineData();
+            setNotice('Offline ballots reset to the shipped demo dataset.');
+          }}
+          className="mb-4"
+        />
+
+        {notice !== null && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 border-2 border-accent-emerald bg-accent-emerald/10 p-2.5"
+          >
+            <p className="font-mono text-[11px] text-accent-emerald">{notice}</p>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="min-h-[48px] border border-accent-emerald px-3 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-accent-emerald focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {isCreating ? (
+          <PollCreationWizard
+            service={dataService}
+            onCreated={(reference) => {
+              setActiveSlug(reference.slug);
+              setIsCreating(false);
+              setNotice(`Published “${reference.slug}”. Share it with your team.`);
+            }}
+            onCancel={() => setIsCreating(false)}
+          />
+        ) : (
+          <div className="space-y-4">
+            {realtime.isLoading && poll === null && (
+              <div className="flex min-h-[280px] items-center justify-center border-2 border-border-high bg-surface-midnight">
+                <span className="animate-highbar-pulse font-mono text-sm uppercase tracking-[0.2em] text-accent-cyan">
+                  Establishing secure realtime connection…
+                </span>
+              </div>
+            )}
+
+            {realtime.error !== null && (
+              <EmptyStateDisplay
+                eyebrow="Critical fault"
+                tone="critical"
+                title="The requested poll could not be loaded"
+                message={realtime.error}
+                actionLabel="Load default benchmark poll"
+                onAction={loadBenchmarkPoll}
+                secondaryActionLabel="Retry connection"
+                onSecondaryAction={() => void realtime.refetch()}
+                hint={`Engine: ${modeLabel} · ${engine.report.message}`}
+              />
+            )}
+
+            {poll !== null && (
+              <PollDashboardView
+                poll={poll}
+                service={dataService}
+                onSubmitVote={handleVote}
+                isLive={isLive}
+                deviceSummary={isIdentityReady ? deviceSummary : 'resolving identity…'}
+                isRefreshing={realtime.isRefreshing}
+                isSubmitting={submission.isSubmitting}
+                submissionError={submission.error}
+                onDismissError={submission.dismissError}
+                pendingOptionIds={submission.pendingOptionIds}
+                userSelectedOptionIds={
+                  submission.optimisticPoll?.userSelectedOptionIds ?? poll.userSelectedOptionIds
+                }
+                lastEventSource={realtime.lastEventSource}
+                lastUpdatedAt={realtime.lastUpdatedAt}
+                feedSignal={feedSignal}
+                onShare={() => setIsShareOpen(true)}
+                onRefresh={() => void realtime.refetch()}
+                onCreatePoll={() => setIsCreating(true)}
+              />
+            )}
+          </div>
+        )}
+      </main>
+
+      <footer className="mt-8 border-t-2 border-border-high">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-center font-mono text-[11px] text-text-muted sm:flex-row sm:text-left">
+          <span>
+            High-contrast accessibility engine · exact Hare-Niemeyer rounding · {modeLabel}
+          </span>
+          <span>
+            Client fingerprint: {isIdentityReady ? `${fingerprint.slice(0, 10)}…` : 'initialising'}
+          </span>
+        </div>
+      </footer>
+
+      <SharePollModal
+        isOpen={isShareOpen && poll !== null}
+        pollTitle={poll?.title ?? 'Poll'}
+        pollSlug={poll?.slug ?? activeSlug}
+        buildShareUrl={handleShareUrl}
+        onClose={() => setIsShareOpen(false)}
+      />
+    </div>
+  );
+};

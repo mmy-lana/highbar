@@ -372,6 +372,8 @@ describe('StorageModeIndicator', () => {
     expect(html).toContain('aria-label="Storage engine override"');
     expect(html).toMatch(/aria-pressed="true"[^>]*>Offline/);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Auto/);
+    // Developer controls are still real touch targets on a phone.
+    expect(html.match(/min-h-\[48px\] px-3 font-mono/g) ?? []).toHaveLength(3);
   });
 
   it('hides developer controls when asked', () => {
@@ -461,6 +463,8 @@ describe('SharePollModal', () => {
     expect(html.toLowerCase()).toContain('readonly');
     expect(html).toContain('Copy link');
     expect(html).toContain('Close share dialog');
+    // The close affordance must satisfy the 48px touch target floor.
+    expect(html).toContain('h-12 w-12');
   });
 
   it('falls back to copy-only when the device has no share sheet', () => {

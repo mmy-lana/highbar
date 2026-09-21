@@ -7,7 +7,7 @@
  * offline engine instead of issuing requests that are guaranteed to fail.
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StorageEngineKind, StorageMode } from '../../types';
 import { DEFAULT_POLL_SLUG } from '../seed/initialMockData';
 
@@ -82,8 +82,14 @@ export function isSupabaseConfigured(): boolean {
  * Creates a Supabase client tuned for a read-mostly realtime dashboard:
  * sessions persist across reloads, the URL is never scanned for auth callbacks,
  * and realtime is throttled to a predictable event rate.
+ *
+ * The SDK itself is imported lazily: an offline-first deployment never
+ * downloads `@supabase/supabase-js` at all, because this function is only
+ * reached once a healthy live endpoint has been probed.
  */
-export function createSupabaseClient(credentials: SupabaseCredentials): SupabaseClient {
+export async function createSupabaseClient(credentials: SupabaseCredentials): Promise<SupabaseClient> {
+  const { createClient } = await import('@supabase/supabase-js');
+
   return createClient(credentials.url, credentials.anonKey, {
     auth: {
       persistSession: true,

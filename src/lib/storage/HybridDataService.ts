@@ -37,7 +37,7 @@ import {
   type PollChangeSource,
   type StorageDriver,
 } from './StorageDriver';
-import { SupabaseDriver } from './SupabaseDriver';
+import type { SupabaseDriver } from './SupabaseDriver';
 
 const SUPABASE_HEALTH_TIMEOUT_MS = 1500;
 const SUPABASE_RETRY_COOLDOWN_MS = 5_000;
@@ -382,14 +382,7 @@ export class HybridDataService {
       return this.report;
     }
 
-    const driver =
-      this.supabaseDriver ??
-      new SupabaseDriver({
-        client: createSupabaseClient({ url, anonKey, origin: 'environment' }),
-        endpoint: url,
-        mode,
-        healthTimeoutMs: this.healthTimeoutMs,
-      });
+    const driver = this.supabaseDriver ?? (await this.createSupabaseDriver(url, anonKey, mode));
 
     const report = await driver.initialize();
     if (report.status === 'healthy') {
@@ -409,6 +402,28 @@ export class HybridDataService {
   private async activateOffline(message: string): Promise<void> {
     const health = await this.mockDriver.initialize();
     await this.activateDriver(this.mockDriver, { ...health, message });
+  }
+
+  /**
+   * Instantiates the live driver on demand. Both the Supabase SDK and the driver
+   * implementation are loaded lazily, so the initial bundle stays small on the
+   * offline-first path and nothing is downloaded until a live endpoint has
+   * actually been configured.
+   */
+  private async createSupabaseDriver(
+    url: string,
+    anonKey: string,
+    mode: StorageMode,
+  ): Promise<SupabaseDriver> {
+    const { SupabaseDriver: Driver } = await import('./SupabaseDriver');
+    const client = await createSupabaseClient({ url, anonKey, origin: 'environment' });
+
+    return new Driver({
+      client,
+      endpoint: url,
+      mode,
+      healthTimeoutMs: this.healthTimeoutMs,
+    });
   }
 
   private async activateDriver(driver: StorageDriver, report: StorageHealthReport): Promise<void> {

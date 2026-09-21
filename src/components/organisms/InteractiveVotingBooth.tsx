@@ -208,7 +208,7 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
             <button
               type="button"
               onClick={onDismissError}
-              className="min-h-[32px] border border-accent-crimson px-2 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+              className="min-h-[48px] border border-accent-crimson px-3 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
             >
               Dismiss
             </button>

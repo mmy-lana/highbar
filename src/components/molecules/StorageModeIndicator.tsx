@@ -144,7 +144,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
                   disabled={isSwitching || onRequestEngine === undefined}
                   onClick={() => onRequestEngine?.(option.value)}
                   className={cn(
-                    'min-h-[36px] px-2.5 font-mono text-[10px] font-black uppercase tracking-[0.14em]',
+                    'min-h-[48px] px-3 font-mono text-[10px] font-black uppercase tracking-[0.14em]',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
                     isActive
                       ? 'bg-accent-cyan text-surface-obsidian'

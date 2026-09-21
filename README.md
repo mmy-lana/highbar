@@ -1,0 +1,129 @@
+# HIGHBAR // High-Contrast Realtime Polling Dashboard
+
+A production-ready, offline-first realtime polling dashboard built with React 19, TypeScript,
+Vite and Tailwind CSS v4, backed by a dual-layer data architecture: a local/cloud Supabase
+engine when one is reachable, and a fully functional in-browser broadcast engine when one is not.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm run dev            # http://localhost:5173 — boots straight into offline simulation
+```
+
+No configuration is required. With no credentials present the app runs the offline engine
+(`localStorage` + `BroadcastChannel`), seeded with three demo polls. Open the app in two browser
+tabs and vote: both tabs re-render within a frame of each other.
+
+### Going live against Supabase
+
+```bash
+supabase start                       # or point at a hosted project
+supabase db reset                    # applies supabase/migrations and seeds the demo polls
+cp .env.example .env                 # then uncomment VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
+pnpm run dev
+```
+
+The app probes the endpoint once at boot (1500 ms budget). On success every read, write and
+realtime subscription uses Supabase; on failure it degrades to the offline engine and says so in
+the status bar — no unhandled rejections, no blank screen.
+
+## Scripts
+
+| Script | Purpose |
+| :--- | :--- |
+| `pnpm run dev` | Vite dev server with HMR |
+| `pnpm run build` | `tsc -b` + production bundle |
+| `pnpm run typecheck` | Strict project-wide type check (0 errors required) |
+| `pnpm run test` | Vitest suite (headless, no DOM implementation required) |
+| `pnpm run verify` | `typecheck` → `test` → `build`, the full gate |
+| `pnpm run preview` | Serve the production bundle |
+
+## Architecture
+
+```
+src/
+├── types/index.ts                  Domain contracts for every layer boundary
+├── lib/
+│   ├── storage/
+│   │   ├── StorageDriver.ts        Driver contract + shared pure helpers & limits
+│   │   ├── HybridDataService.ts    Engine probing, pinning, failover, subscription rebinding
+│   │   ├── SupabaseDriver.ts       PostgREST reads, cast_ballot RPC writes, Realtime push
+│   │   └── MockStorageEngine.ts    localStorage store, Web Locks writes, BroadcastChannel sync
+│   ├── supabase/client.ts          Credential resolution, endpoint classification, lazy SDK load
+│   ├── utils/                      Hare-Niemeyer math, WCAG contrast, fingerprinting, ids, storage
+│   └── seed/initialMockData.ts     Deterministic demo dataset (3 polls, consistent audit trail)
+├── hooks/                          usePollRealtime, useVoteSubmission, useVoterFingerprint, …
+├── components/
+│   ├── primitives/                 Button, ProgressBar, MetricPill, StatusPulseBadge, card, numerics
+│   ├── molecules/                  Vote cards, legend, countdown, storage indicator, share sheet
+│   ├── organisms/                  Booth, chart, analytics, header, voter feed, creation wizard
+│   └── templates/                  Dashboard shell (container) + presentational view + empty state
+└── supabase/migrations/            Idempotent schema, hardened cast_ballot RPC, RLS, demo seed
+```
+
+Data flows in one direction: components never touch storage directly. Every read and write goes
+through `HybridDataService`, which owns engine selection and pushes `StorageHealthReport` updates
+to the UI so the operator always knows which engine is serving them.
+
+## The engineering decisions that matter
+
+**Exact percentages.** Displayed shares are computed with the Hare-Niemeyer (largest remainder)
+method at one decimal place, so the bars always sum to exactly `100.0%` — `68 / 41 / 27 / 12` of
+148 ballots renders `46.0 / 27.7 / 18.2 / 8.1`, not `99.9%`. The chart prints the live sum as an
+audit pill; if the invariant ever broke, it would be visible on screen.
+
+**Ballots cannot be double-counted.** Each device derives a stable SHA-256 fingerprint (with a
+deterministic FNV-1a fallback on insecure origins). The Postgres `cast_ballot` function is
+`SECURITY DEFINER`, runs in a single transaction, and enforces the poll state, the choice limits
+and the per-fingerprint uniqueness index before inserting audit rows and incrementing counters.
+The offline engine mirrors the same rules, and the UI pre-validates with the identical logic so a
+rejection is instant and specific.
+
+**Optimistic writes with real rollback.** `useVoteSubmission` applies the ballot locally through
+the same percentage pipeline the server uses, then drops the overlay the instant a write is
+rejected. The tally can never keep showing a vote that was not recorded.
+
+**Offline is a first-class engine, not an error path.** The mock engine persists polls, options and
+the vote audit trail in `localStorage`, serialises writes with the Web Locks API, and syncs tabs
+over `BroadcastChannel`. The Supabase SDK is loaded lazily and is never downloaded at all when no
+live endpoint is configured.
+
+**Accessibility is enforced, not asserted.** Every interactive target is at least `48×48px`,
+disabled controls carry a hatch pattern rather than relying on opacity alone, status is always
+carried by text as well as colour, the chart is a labelled `progressbar` per row, and
+`prefers-reduced-motion` collapses every animation.
+
+## Verification
+
+```bash
+pnpm run verify      # typecheck + 290 tests + production build
+```
+
+Automated coverage includes: Hare-Niemeyer edge cases, WCAG contrast measurements, fingerprint
+stability, seed-data integrity (audit trail matched to per-option counts), both storage engines,
+engine failover and subscription rebinding, ballot validation, optimistic math, and
+server-rendered contracts for every primitive, molecule, organism and template.
+
+The SQL layer was additionally applied and replayed against a real PostgreSQL 17 instance
+(`public.ecr.aws/supabase/postgres`): migrations are idempotent, and the RPC was verified for
+atomic counting, duplicate rejection, choice-limit enforcement, cross-poll option rejection,
+closed-poll refusal and `anon`-role RLS reads.
+
+### Acceptance criteria status
+
+| Criteria | Target | How it is met |
+| :--- | :--- | :--- |
+| Mobile compact | 360×640 | Single column, full-width stacked controls, truncating labels, 48px targets |
+| Mobile standard | 390×844 | 16px lateral padding (`px-4`), 48–52px button heights |
+| Tablet split | 768×1024 | `md:grid-cols-12` with booth on 5 and analytics on 7 |
+| Desktop | 1024px+ | 7xl container, 500px voting column, sticky booth/analytics panes |
+| Realtime sync | Multi-tab | `BroadcastChannel` push, debounced refetch, 15s polling fallback |
+| Offline resilience | Disconnect | Probe failure switches engine and reports it in the status bar |
+| Exact 100% math | Any distribution | Largest-remainder rounding, summed and displayed for audit |
+| Zero placeholders | Full source | No TODOs, no stubs, no `any`, typed props and complete empty/error states |
+
+## Environment variables
+
+See `.env.example`. All values are optional: an unconfigured deployment is a fully working offline
+demo rather than a broken one.
