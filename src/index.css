@@ -1,25 +1,183 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   HIGHBAR // design tokens
+   Tailwind v4 CSS-first theming. Every token here is mirrored by
+   `src/lib/utils/colorContrast.ts`, which owns the WCAG math and the accent
+   palette roster used by the chart engines.
+   ========================================================================== */
 @theme {
-  --color-surface-obsidian: #06080F;
-  --color-surface-midnight: #0F131F;
-  --color-surface-track: #1A2035;
+  /* Surfaces */
+  --color-surface-obsidian: #06080f;
+  --color-surface-midnight: #0f131f;
+  --color-surface-track: #1a2035;
+  --color-surface-raised: #212845;
+
+  /* Structure */
   --color-border-high: #334155;
-  --color-accent-cyan: #00F0FF;
-  --color-accent-amber: #FFB800;
-  --color-accent-violet: #A855F7;
-  --color-accent-emerald: #00FF88;
-  --color-accent-crimson: #FF2A5F;
+  --color-border-strong: #475569;
+
+  /* Typography */
+  --color-text-primary: #ffffff;
+  --color-text-muted: #94a3b8;
+
+  /* Accents (WCAG AA+ against the obsidian canvas) */
+  --color-accent-cyan: #00f0ff;
+  --color-accent-amber: #ffb800;
+  --color-accent-violet: #a855f7;
+  --color-accent-emerald: #00ff88;
+  --color-accent-crimson: #ff2a5f;
+
+  /* Type stacks */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Monaco, "Cascadia Mono",
+    "Roboto Mono", monospace;
+
+  /* Motion */
+  --ease-highbar: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root {
-  color-scheme: dark;
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-surface-obsidian);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Keyboard focus is never suppressed: every interactive primitive relies on
+     this default ring and refines it locally. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-cyan);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-accent-cyan);
+    color: var(--color-surface-obsidian);
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-surface-obsidian);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-high);
+    border: 2px solid var(--color-surface-obsidian);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-border-strong);
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: #06080F;
-  color: #FFFFFF;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* ==========================================================================
+   Utilities
+   ========================================================================== */
+
+/* Disabled affordance that does not rely on opacity alone (WCAG 1.4.1). */
+@utility hatch-disabled {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(148, 163, 184, 0.3) 0 4px,
+    transparent 4px 9px
+  );
+}
+
+/* Engineering-grid backdrop used by the dashboard shell. */
+@utility backdrop-grid {
+  background-image:
+    linear-gradient(to right, rgba(51, 65, 85, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(51, 65, 85, 0.25) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Removes the browser default number-input steppers inside metric fields. */
+@utility no-spinner {
+  appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}
+
+@keyframes highbar-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.78);
+  }
+}
+
+@keyframes highbar-flash {
+  0% {
+    background-color: rgba(0, 255, 136, 0.55);
+    color: #06080f;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes highbar-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@utility animate-highbar-pulse {
+  animation: highbar-pulse 1.6s var(--ease-highbar) infinite;
+}
+
+@utility animate-highbar-flash {
+  animation: highbar-flash 0.9s var(--ease-highbar) 1;
+}
+
+@utility animate-highbar-sweep {
+  animation: highbar-sweep 1.4s linear infinite;
+}
+
+/* Users who ask for reduced motion get static, fully legible surfaces. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
