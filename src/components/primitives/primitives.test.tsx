@@ -58,8 +58,9 @@ describe('HighContrastButton', () => {
     );
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('animate-spin');
-    expect(html).toContain('ENCRYPTING');
-    expect(html).not.toContain('>CAST<');
+    // Casing is applied by CSS (`uppercase`), so the DOM text stays natural.
+    expect(html).toContain('Encrypting');
+    expect(html).not.toContain('>Cast<');
   });
 
   it('lets a caller override a default class without duplicating it', () => {

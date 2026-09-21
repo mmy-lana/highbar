@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../../lib/utils/cn';
 
-export type StatusPulseTone = 'live' | 'simulated' | 'warning' | 'offline' | 'closed';
+export type StatusPulseTone = 'live' | 'simulated' | 'warning' | 'critical' | 'offline' | 'closed';
 
 export type StatusPulseSize = 'sm' | 'md';
 
@@ -37,6 +37,11 @@ const TONE_STYLES: Readonly<Record<StatusPulseTone, ToneStyle>> = {
     dot: 'bg-accent-amber',
     frame: 'border-accent-amber bg-accent-amber/10',
     text: 'text-accent-amber',
+  },
+  critical: {
+    dot: 'bg-accent-crimson',
+    frame: 'border-accent-crimson bg-accent-crimson/10',
+    text: 'text-accent-crimson',
   },
   offline: {
     dot: 'bg-text-muted',

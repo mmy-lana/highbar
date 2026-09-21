@@ -92,7 +92,7 @@ export const HighContrastButton: React.FC<HighContrastButtonProps> = ({
       )}
     >
       {isLoading ? <Spinner /> : leadingIcon}
-      <span className="truncate">{isLoading ? loadingLabel.toUpperCase() : children}</span>
+      <span className="truncate">{isLoading ? loadingLabel : children}</span>
       {!isLoading && trailingIcon}
     </button>
   );
