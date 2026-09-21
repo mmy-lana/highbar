@@ -7,3 +7,9 @@ dist-ssr
 .DS_Store
 pnpm-debug.log*
 repomix-output.xml
+coverage
+.vitest
+.pnpm-store
+
+# TypeScript incremental build output
+*.tsbuildinfo
