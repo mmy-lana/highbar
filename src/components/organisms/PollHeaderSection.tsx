@@ -97,7 +97,9 @@ export const PollHeaderSection: React.FC<PollHeaderSectionProps> = ({
         </div>
       }
     >
-      <div className="flex flex-wrap items-stretch gap-3">
+      {/* CLEAN-01: a structured grid replaces the free-flowing flex row, which
+          wrapped into ragged 1/3/1 columns between 360px and 430px. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MetricPill
           label="Total ballots"
           value={poll.totalSelections}
@@ -122,7 +124,7 @@ export const PollHeaderSection: React.FC<PollHeaderSectionProps> = ({
           size="xl"
           hint={poll.allowMultiple ? `${poll.maxChoices} per voter` : 'One choice per voter'}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-4">
           <StatusPulseBadge
             label={poll.status === 'open' ? 'Accepting ballots' : poll.status === 'closed' ? 'Closed' : 'Expired'}
             tone={STATUS_TONES[poll.status]}

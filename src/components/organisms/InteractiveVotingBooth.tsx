@@ -222,7 +222,11 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
         </p>
       )}
 
-      <fieldset disabled={isLocked} className="min-w-0 space-y-2.5 border-0 p-0" aria-describedby="booth-instruction">
+      <fieldset
+        disabled={isLocked}
+        className="min-w-0 space-y-2.5 border-0 p-0 pb-24"
+        aria-describedby="booth-instruction"
+      >
         <legend className="sr-only">{instruction}</legend>
 
         {poll.options.length === 0 && (

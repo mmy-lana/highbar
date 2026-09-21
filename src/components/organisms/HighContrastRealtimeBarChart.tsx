@@ -148,13 +148,20 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {/* UI-01: below `sm` the title and its badges wrap instead of
+                      competing for one line, so a long title with Leader, Tie
+                      and Your vote badges keeps its floor instead of shrinking
+                      under 50px. */}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
                     <span
                       aria-hidden="true"
                       className="h-3 w-3 shrink-0 border border-border-high"
                       style={{ backgroundColor: option.colorToken }}
                     />
-                    <span className="min-w-0 truncate font-mono text-xs font-bold text-white sm:text-sm" title={option.text}>
+                    <span
+                      className="min-w-[50px] shrink truncate font-mono text-xs font-bold text-white sm:text-sm"
+                      title={option.text}
+                    >
                       {option.text}
                     </span>
                     {option.isLeading && hasBallots && (
@@ -173,7 +180,15 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                       </span>
                     )}
                     {trend !== undefined && (
-                      <TrendMarker gain={trend.gain} direction={trend.direction === 'down' ? 'down' : 'up'} />
+                      // UI-02: keying on the trend revision forces React to
+                      // remount the marker on every subsequent delta, so
+                      // `@keyframes highbar-flash` replays instead of the node
+                      // being reused and the animation running only once.
+                      <TrendMarker
+                        key={`${option.id}-${trend.revision}`}
+                        gain={trend.gain}
+                        direction={trend.direction === 'down' ? 'down' : 'up'}
+                      />
                     )}
                   </div>
 

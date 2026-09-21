@@ -134,3 +134,17 @@ describe('InteractiveVotingBooth', () => {
     expect(html).toContain('sticky bottom-0');
   });
 });
+
+describe('InteractiveVotingBooth sticky action bar clearance (UI-03)', () => {
+  it('reserves bottom padding so the sticky bar never covers the last option', () => {
+    const html = renderToStaticMarkup(<InteractiveVotingBooth poll={buildPoll()} onSubmit={() => {}} />);
+
+    // The sticky bar is `sticky bottom-0` inside the same scroll flow, so the
+    // options container must reserve its height.
+    expect(html).toContain('min-w-0 space-y-2.5 border-0 p-0 pb-24');
+    expect(html).toContain('sticky bottom-0 z-10');
+    const optionCards = html.match(/VoteOptionRadioCard|type="radio"/g) ?? [];
+    expect(html.indexOf('pb-24')).toBeLessThan(html.lastIndexOf('type="radio"'));
+    expect(optionCards.length).toBeGreaterThan(0);
+  });
+});

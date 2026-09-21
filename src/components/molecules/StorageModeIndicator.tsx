@@ -113,7 +113,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-1">
+      <div id="storage-telemetry-panel" className="flex min-w-0 flex-col gap-1">
         <StatusPulseBadge
           label={presentation.label}
           tone={presentation.tone}
@@ -131,6 +131,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
           <div
             role="group"
             aria-label="Storage engine override"
+            aria-controls="storage-telemetry-panel"
             className="flex items-center gap-1 border-2 border-border-high p-1"
           >
             {OVERRIDE_OPTIONS.map((option) => {

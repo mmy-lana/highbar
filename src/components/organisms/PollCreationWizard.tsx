@@ -430,7 +430,11 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
 
                   return (
                     <div key={option.id}>
-                      <div className="flex items-center gap-2">
+                      {/* UI-01: the row wraps, so at 360px the text input keeps a
+                          full line (>= 180px) and the three 48px actions drop to
+                          their own line instead of crushing it to ~128px. From
+                          400px up the original single-line layout is restored. */}
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
                           aria-hidden="true"
                           className="h-6 w-6 shrink-0 border-2 border-border-high"
@@ -449,37 +453,39 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                           aria-invalid={rowIssue !== undefined}
                           aria-describedby={rowIssue !== undefined ? `wizard-option-${option.id}-error` : undefined}
                           className={cn(
-                            'min-h-[48px] min-w-0 flex-1 border-2 bg-surface-obsidian px-3 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
+                            'min-h-[48px] w-full min-w-[180px] flex-1 basis-[180px] border-2 bg-surface-obsidian px-3 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan min-[400px]:w-auto',
                             rowIssue !== undefined ? 'border-accent-crimson' : 'border-border-high',
                           )}
                         />
-                        <button
-                          type="button"
-                          aria-label={`Move option ${index + 1} up`}
-                          disabled={index === 0}
-                          onClick={() => moveOption(option.id, -1)}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Move option ${index + 1} down`}
-                          disabled={index === draft.options.length - 1}
-                          onClick={() => moveOption(option.id, 1)}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Remove option ${index + 1}`}
-                          disabled={!canRemoveOption}
-                          onClick={() => removeOption(option.id)}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-crimson hover:text-accent-crimson disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          ✕
-                        </button>
+                        <div className="flex w-full items-center gap-2 min-[400px]:w-auto">
+                          <button
+                            type="button"
+                            aria-label={`Move option ${index + 1} up`}
+                            disabled={index === 0}
+                            onClick={() => moveOption(option.id, -1)}
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move option ${index + 1} down`}
+                            disabled={index === draft.options.length - 1}
+                            onClick={() => moveOption(option.id, 1)}
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove option ${index + 1}`}
+                            disabled={!canRemoveOption}
+                            onClick={() => removeOption(option.id)}
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-crimson hover:text-accent-crimson disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                          >
+                            ✕
+                          </button>
+                        </div>
                       </div>
                       {rowIssue !== undefined && (
                         <p

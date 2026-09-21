@@ -328,3 +328,46 @@ describe('PollCreationWizard', () => {
     expect(html.match(/Cancel/g) ?? []).toHaveLength(2);
   });
 });
+
+describe('PollHeaderSection responsive metric grid (CLEAN-01)', () => {
+  it('lays the metrics out as a two-up grid that becomes four-up from sm', () => {
+    const html = renderToStaticMarkup(<PollHeaderSection poll={POLL} />);
+
+    expect(html).toContain('grid grid-cols-2 gap-3 sm:grid-cols-4');
+    // The free-flowing flex row wrapped 1/3/1 between 360px and 430px.
+    expect(html).not.toContain('flex flex-wrap items-stretch gap-3');
+  });
+
+  it('gives the status and countdown badges a full-width row of their own', () => {
+    const html = renderToStaticMarkup(<PollHeaderSection poll={POLL} />);
+
+    expect(html).toContain('col-span-2 flex flex-wrap items-center gap-2 sm:col-span-4');
+    expect(html).toContain('Accepting ballots');
+  });
+});
+
+describe('PollCreationWizard option rows (UI-01)', () => {
+  it('wraps the action buttons onto a second line below 400px instead of crushing the input', () => {
+    const html = renderToStaticMarkup(<PollCreationWizard onCreated={() => {}} onCancel={() => {}} />);
+
+    // The row wraps, and the input keeps a hard 180px floor at any width.
+    expect(html).toContain('flex flex-wrap items-center gap-2');
+    expect(html.match(/min-w-\[180px\]/g) ?? []).toHaveLength(2);
+    expect(html.match(/basis-\[180px\]/g) ?? []).toHaveLength(2);
+    // Actions share a full-width sub-row on mobile and revert to 48px squares
+    // from 400px up.
+    expect(html.match(/flex w-full items-center gap-2 min-\[400px\]:w-auto/g) ?? []).toHaveLength(2);
+    expect(html.match(/h-12 min-w-12/g) ?? []).toHaveLength(6);
+    expect(html.match(/min-\[400px\]:w-12/g) ?? []).toHaveLength(6);
+  });
+
+  it('keeps every option action a 48px target', () => {
+    const html = renderToStaticMarkup(<PollCreationWizard onCreated={() => {}} onCancel={() => {}} />);
+
+    // Two default rows x three actions, all h-12: the 48px touch-target floor.
+    expect(html.match(/class="[^"]*\bh-12\b[^"]*"/g) ?? []).toHaveLength(6);
+    expect(html).toContain('aria-label="Move option 1 up"');
+    expect(html).toContain('aria-label="Move option 1 down"');
+    expect(html).toContain('aria-label="Remove option 1"');
+  });
+});

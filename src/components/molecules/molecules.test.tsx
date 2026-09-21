@@ -528,3 +528,40 @@ describe('shouldNotifyExpiry (PERF-01)', () => {
     expect(shouldNotifyExpiry(true, false, false)).toBe(false);
   });
 });
+
+describe('StorageModeIndicator telemetry accessibility (A11Y-01)', () => {
+  it('links the engine override group to the telemetry panel it updates', () => {
+    const html = renderToStaticMarkup(
+      <StorageModeIndicator report={HEALTHY_LIVE_REPORT} onRequestEngine={() => {}} />,
+    );
+
+    expect(html).toContain('id="storage-telemetry-panel"');
+    expect(html).toContain('aria-controls="storage-telemetry-panel"');
+    // The reference must resolve to exactly one element in the same tree.
+    expect(html.match(/id="storage-telemetry-panel"/g) ?? []).toHaveLength(1);
+    expect(html.match(/aria-controls="storage-telemetry-panel"/g) ?? []).toHaveLength(1);
+  });
+
+  it('targets the panel that carries the endpoint and health message', () => {
+    const html = renderToStaticMarkup(
+      <StorageModeIndicator report={HEALTHY_LIVE_REPORT} onRequestEngine={() => {}} />,
+    );
+
+    const panelStart = html.indexOf('id="storage-telemetry-panel"');
+    const panelEnd = html.indexOf('role="group"');
+    expect(panelStart).toBeGreaterThan(-1);
+    expect(panelStart).toBeLessThan(panelEnd);
+    // Everything the override rewrites lives inside the referenced panel.
+    expect(html.slice(panelStart, panelEnd)).toContain('Supabase live (docker)');
+    expect(html.slice(panelStart, panelEnd)).toContain('checked 12:00:00');
+  });
+
+  it('omits the override reference when the developer controls are hidden', () => {
+    const html = renderToStaticMarkup(
+      <StorageModeIndicator report={HEALTHY_LIVE_REPORT} showDeveloperControls={false} />,
+    );
+
+    expect(html).toContain('id="storage-telemetry-panel"');
+    expect(html).not.toContain('aria-controls');
+  });
+});

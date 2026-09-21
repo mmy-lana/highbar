@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HighContrastRealtimeBarChart } from './HighContrastRealtimeBarChart';
 import { buildCalculatedOptions } from '../../test/fixtures';
+// The chart's own source, for the one contract that server-rendered markup
+// cannot express: the React `key` that drives the marker's remount (UI-02).
+import chartSource from './HighContrastRealtimeBarChart.tsx?raw';
 
 const OPTIONS = buildCalculatedOptions([
   { text: 'React + TypeScript', voteCount: 68 },
@@ -138,5 +141,62 @@ describe('HighContrastRealtimeBarChart', () => {
     expect(html).toContain('Tie');
     expect(html).toContain('tied for first');
     expect(html).toContain('50.0%');
+  });
+});
+
+describe('HighContrastRealtimeBarChart option header (UI-01)', () => {
+  const badgeHeavy = [
+    OPTIONS[0]!,
+    { ...OPTIONS[1]!, isTied: true, isLeading: true },
+  ] as const;
+
+  it('wraps the title and its badges instead of crushing the title', () => {
+    const html = renderToStaticMarkup(
+      <HighContrastRealtimeBarChart
+        options={badgeHeavy}
+        totalVotes={TOTAL}
+        userSelectedOptionIds={[OPTIONS[0]!.id]}
+      />,
+    );
+
+    expect(html).toContain('flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap');
+    // Leader + Tie + Your vote can be active at once; the title keeps a floor.
+    expect(html).toContain('Leader');
+    expect(html).toContain('Tie');
+    expect(html).toContain('Your vote');
+    expect(html.match(/min-w-\[50px\]/g) ?? []).toHaveLength(2);
+  });
+
+  it('keeps truncation available for long titles', () => {
+    const html = renderToStaticMarkup(
+      <HighContrastRealtimeBarChart
+        options={[{ ...OPTIONS[0]!, text: 'An extremely long option title that cannot fit on one phone line' }]}
+        totalVotes={TOTAL}
+      />,
+    );
+
+    expect(html).toContain('An extremely long option title that cannot fit on one phone line');
+    expect(html).toContain('min-w-[50px] shrink truncate');
+  });
+});
+
+describe('HighContrastRealtimeBarChart trend marker remount (UI-02)', () => {
+  it('keys the marker by option id and trend revision so the flash replays', () => {
+    // A React key is invisible in server-rendered markup, so the remount
+    // contract is guarded against the component source: the key must include the
+    // trend revision, otherwise React reuses the node and `animate-highbar-flash`
+    // runs only once, for the first delta ever observed.
+    expect(chartSource).toContain('key={`${option.id}-${trend.revision}`}');
+    expect(chartSource).toContain('animate-highbar-flash');
+    expect(chartSource).toMatch(/const TrendMarker: React\.FC<TrendMarkerProps>/);
+    // The marker must only be mounted for options that actually moved.
+    expect(chartSource).toMatch(/trend !== undefined && \(/);
+  });
+
+  it('only renders the marker once a trend exists, and never for a first paint', () => {
+    const html = renderToStaticMarkup(<HighContrastRealtimeBarChart options={OPTIONS} totalVotes={TOTAL} />);
+    // No delta has been observed in a single server render.
+    expect(html).not.toContain('Gained');
+    expect(html).not.toContain('Lost');
   });
 });
