@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-obsidian: #06080F;
+  --color-surface-midnight: #0F131F;
+  --color-surface-track: #1A2035;
+  --color-border-high: #334155;
+  --color-accent-cyan: #00F0FF;
+  --color-accent-amber: #FFB800;
+  --color-accent-violet: #A855F7;
+  --color-accent-emerald: #00FF88;
+  --color-accent-crimson: #FF2A5F;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #06080F;
+  color: #FFFFFF;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
