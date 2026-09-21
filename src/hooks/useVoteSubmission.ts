@@ -1,7 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CastVoteReceipt, PollWithResults, PollOption } from '../types';
 import { HybridDataService } from '../lib/storage/HybridDataService';
 import { buildPollWithResults, StorageError } from '../lib/storage/StorageDriver';
+
+/** Shared empty array so a cleared overlay keeps a stable identity. */
+const NO_SELECTIONS: readonly string[] = [];
 
 export interface BallotValidation {
   readonly isValid: boolean;
@@ -94,6 +97,35 @@ export interface UseVoteSubmissionOptions {
   readonly onRejected?: (message: string) => void;
 }
 
+/** An optimistic overlay, tagged with the poll it was created for (RACE-02). */
+export interface PendingSubmission {
+  readonly pollId: string;
+  readonly optionIds: readonly string[];
+}
+
+/**
+ * RACE-02: resolves the optimistic overlay, and only for the poll it was
+ * recorded against. Exported as a pure function so the cross-poll leak can be
+ * asserted directly instead of through a rendered hook.
+ */
+export function selectOptimisticPoll(
+  poll: PollWithResults | null,
+  pending: PendingSubmission | null,
+): PollWithResults | null {
+  if (poll === null || pending === null || pending.pollId !== poll.id) {
+    return null;
+  }
+  return applyOptimisticBallot(poll, pending.optionIds);
+}
+
+/**
+ * RACE-02: a settled write (success or rejection) may only mutate the state of
+ * the poll it was submitted for. Returns false once the dashboard moved on.
+ */
+export function isSettledForPoll(submittedPollId: string, currentPollId: string | null): boolean {
+  return submittedPollId === currentPollId;
+}
+
 export interface UseVoteSubmissionResult {
   /** The poll with the optimistic overlay applied, when one is pending. */
   readonly optimisticPoll: PollWithResults | null;
@@ -116,11 +148,23 @@ export function useVoteSubmission(options: UseVoteSubmissionOptions): UseVoteSub
   const service = options.service ?? HybridDataService.getInstance();
   const { poll, fingerprint } = options;
 
-  const [pendingOptionIds, setPendingOptionIds] = useState<readonly string[]>([]);
+  /**
+   * RACE-02: every piece of optimistic state carries the poll id it was created
+   * for. The dashboard can swap polls (share link, wizard, developer controls)
+   * while a write is in flight or while an overlay is pending, and an overlay
+   * that leaked across that boundary would show one poll's ballot counted in
+   * another poll's tally.
+   */
+  const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<CastVoteReceipt | null>(null);
   const inFlight = useRef<boolean>(false);
+
+  const pollId = poll?.id ?? null;
+  const pollIdRef = useRef<string | null>(pollId);
+  pollIdRef.current = pollId;
+  const previousPollId = useRef<string | null>(pollId);
 
   // Callbacks are held in refs so `submitVote` keeps a stable identity even
   // when the caller passes fresh inline closures on every render.
@@ -129,17 +173,32 @@ export function useVoteSubmission(options: UseVoteSubmissionOptions): UseVoteSub
   onSuccessRef.current = options.onSuccess;
   onRejectedRef.current = options.onRejected;
 
+  // The poll changed underneath the hook: discard the overlay, the in-flight
+  // marker and the previous poll's rejection banner.
+  useEffect(() => {
+    if (previousPollId.current === pollId) {
+      return;
+    }
+    previousPollId.current = pollId;
+    setPendingSubmission(null);
+    setIsSubmitting(false);
+    setError(null);
+    setLastReceipt(null);
+    inFlight.current = false;
+  }, [pollId]);
+
   const validate = useCallback(
     (optionIds: readonly string[]): BallotValidation => validateBallotSelection(poll, optionIds),
     [poll],
   );
 
-  const optimisticPoll = useMemo<PollWithResults | null>(() => {
-    if (poll === null || pendingOptionIds.length === 0) {
-      return null;
-    }
-    return applyOptimisticBallot(poll, pendingOptionIds);
-  }, [pendingOptionIds, poll]);
+  const isPendingForCurrentPoll = pendingSubmission !== null && pendingSubmission.pollId === pollId;
+  const pendingOptionIds = isPendingForCurrentPoll ? pendingSubmission.optionIds : NO_SELECTIONS;
+
+  const optimisticPoll = useMemo<PollWithResults | null>(
+    () => selectOptimisticPoll(poll, pendingSubmission),
+    [pendingSubmission, poll],
+  );
 
   const canSubmit = useMemo(() => {
     if (poll === null || isSubmitting || fingerprint === '') {
@@ -170,22 +229,32 @@ export function useVoteSubmission(options: UseVoteSubmissionOptions): UseVoteSub
         return false;
       }
 
+      const submittedPollId = poll.id;
+
       inFlight.current = true;
       setIsSubmitting(true);
       setError(null);
-      setPendingOptionIds(optionIds);
+      setPendingSubmission({ pollId: submittedPollId, optionIds });
 
       try {
         const receipt = await service.castVote({
-          pollId: poll.id,
+          pollId: submittedPollId,
           optionIds,
           voterFingerprint: fingerprint,
         });
 
+        inFlight.current = false;
+
+        // RACE-02: the visitor moved to another poll while the write was in
+        // flight. The receipt belongs to the previous poll, so neither the
+        // overlay nor the success callback may be applied to the current one.
+        if (!isSettledForPoll(submittedPollId, pollIdRef.current)) {
+          return true;
+        }
+
         setLastReceipt(receipt);
         setIsSubmitting(false);
-        setPendingOptionIds([]);
-        inFlight.current = false;
+        setPendingSubmission(null);
 
         const confirmed: PollWithResults = {
           ...applyOptimisticBallot(poll, optionIds),
@@ -200,10 +269,17 @@ export function useVoteSubmission(options: UseVoteSubmissionOptions): UseVoteSub
             ? caught.message
             : HybridDataService.describeError(caught);
 
-        // Rollback: drop the overlay so the tally matches the server again.
-        setPendingOptionIds([]);
-        setIsSubmitting(false);
         inFlight.current = false;
+
+        // RACE-02: a rejection for a poll the visitor already left must not
+        // paint an error banner over the poll they are looking at now.
+        if (!isSettledForPoll(submittedPollId, pollIdRef.current)) {
+          return false;
+        }
+
+        // Rollback: drop the overlay so the tally matches the server again.
+        setPendingSubmission(null);
+        setIsSubmitting(false);
         setError(reason);
         onRejectedRef.current?.(reason);
         return false;

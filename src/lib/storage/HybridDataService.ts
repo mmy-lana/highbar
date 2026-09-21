@@ -136,10 +136,25 @@ export class HybridDataService {
 
   /** Idempotent bootstrap; concurrent callers share one probe. */
   public initialize(): Promise<StorageHealthReport> {
-    if (!this.initializePromise) {
-      this.initializePromise = this.bootstrap();
+    if (this.initializePromise !== null) {
+      return this.initializePromise;
     }
-    return this.initializePromise;
+
+    const attempt = this.bootstrap();
+    this.initializePromise = attempt;
+
+    // RACE-01: a rejected bootstrap must not be cached. Without this the very
+    // first caller's failure (transient DNS error, Supabase cold start) was
+    // memoised for the lifetime of the page, so every later initialize() —
+    // including the ones from `online` events and the developer controls —
+    // replayed the same rejection and the engine could never recover.
+    void attempt.catch(() => {
+      if (this.initializePromise === attempt) {
+        this.initializePromise = null;
+      }
+    });
+
+    return attempt;
   }
 
   private async bootstrap(): Promise<StorageHealthReport> {
@@ -197,6 +212,28 @@ export class HybridDataService {
     return () => {
       this.statusListeners.delete(listener);
     };
+  }
+
+  /**
+   * Adopts a health report pushed by the active live driver (ARCH-02).
+   *
+   * The Supabase driver calls this when its Realtime channel changes state, so
+   * a dropped socket reaches the UI as `isRealtimeConnected: false` and
+   * `usePollRealtime` starts its polling fallback instead of silently freezing
+   * the tallies. Reports from a driver that is not the active engine (a stale
+   * probe, a socket closing after an engine switch) are recorded as diagnostics
+   * only and never published.
+   */
+  public adoptDriverHealth(report: StorageHealthReport): void {
+    if (this.disposed || report.engine !== 'supabase') {
+      return;
+    }
+    if (this.activeDriver !== this.supabaseDriver || this.supabaseDriver === null) {
+      return;
+    }
+
+    this.report = report;
+    this.emitStatus(report);
   }
 
   /**
@@ -423,6 +460,9 @@ export class HybridDataService {
       endpoint: url,
       mode,
       healthTimeoutMs: this.healthTimeoutMs,
+      // ARCH-02: socket state changes flow back into the service so the status
+      // listeners (and therefore the polling fallback) see the drop immediately.
+      onHealthChange: (report) => this.adoptDriverHealth(report),
     });
   }
 

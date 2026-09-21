@@ -3,7 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { VoteOptionRadioCard } from './VoteOptionRadioCard';
 import { VoteOptionCheckboxCard } from './VoteOptionCheckboxCard';
 import { ChartLegendItem } from './ChartLegendItem';
-import { CountdownTimerBadge, formatRemainingTime, resolveCountdownState } from './CountdownTimerBadge';
+import {
+  CountdownTimerBadge,
+  formatRemainingTime,
+  resolveCountdownState,
+  shouldNotifyExpiry,
+} from './CountdownTimerBadge';
 import { StorageModeIndicator, describeStorageMode, truncateEndpoint } from './StorageModeIndicator';
 import { SharePollModal, buildPollShareUrl } from './SharePollModal';
 import { buildCalculatedOptions } from '../../test/fixtures';
@@ -481,5 +486,45 @@ describe('SharePollModal', () => {
     );
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
+  });
+});
+
+describe('shouldNotifyExpiry (PERF-01)', () => {
+  it('never notifies for a poll that is already expired when it mounts', () => {
+    // The regression: `state.isExpired` alone fired the handler on every mount
+    // of an expired poll, so a refresh or a remount issued a spurious refetch.
+    expect(shouldNotifyExpiry(false, true, false)).toBe(false);
+    expect(shouldNotifyExpiry(false, true, true)).toBe(false);
+  });
+
+  it('notifies exactly once across a running -> expired transition', () => {
+    const timeline: readonly { readonly isExpired: boolean; readonly isClosed: boolean }[] = [
+      { isExpired: false, isClosed: false },
+      { isExpired: false, isClosed: false },
+      { isExpired: true, isClosed: false },
+      { isExpired: true, isClosed: false },
+      { isExpired: true, isClosed: false },
+    ];
+
+    // Mirrors the ref latch inside the component: seeded from the first render.
+    let wasRunning = !timeline[0]!.isExpired;
+    let notifications = 0;
+    timeline.forEach((state) => {
+      const previous = wasRunning;
+      wasRunning = !state.isExpired;
+      if (shouldNotifyExpiry(previous, state.isExpired, state.isClosed)) {
+        notifications += 1;
+      }
+    });
+
+    expect(notifications).toBe(1);
+  });
+
+  it('does not treat a manually closed poll as an expiry', () => {
+    expect(shouldNotifyExpiry(true, true, true)).toBe(false);
+  });
+
+  it('does not notify while the countdown is still running', () => {
+    expect(shouldNotifyExpiry(true, false, false)).toBe(false);
   });
 });

@@ -62,6 +62,25 @@ export interface SupabaseDriverOptions {
   readonly endpoint: string;
   readonly mode: StorageMode;
   readonly healthTimeoutMs?: number;
+  /**
+   * ARCH-02: invoked whenever the Realtime socket changes state, so the hybrid
+   * service can publish the new health to the UI. Without this the dashboard
+   * kept `isRealtimeConnected: true` after a socket drop and never engaged its
+   * polling fallback: the tallies simply froze with no visible reason.
+   */
+  readonly onHealthChange?: (report: StorageHealthReport) => void;
+}
+
+/** Realtime channel states this driver reacts to. */
+export type RealtimeChannelStatus = 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED' | 'UNKNOWN';
+
+const DISCONNECT_STATUSES: readonly RealtimeChannelStatus[] = ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'];
+
+function normalizeRealtimeStatus(status: unknown): RealtimeChannelStatus {
+  if (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+    return status;
+  }
+  return 'UNKNOWN';
 }
 
 interface PollSubscriptionEntry {
@@ -133,9 +152,12 @@ export class SupabaseDriver implements StorageDriver {
   private readonly client: SupabaseClient;
   private readonly endpoint: string;
   private readonly healthTimeoutMs: number;
+  private readonly onHealthChange: ((report: StorageHealthReport) => void) | null;
   private readonly subscriptions = new Map<string, PollSubscriptionEntry>();
 
   private realtimeConnected = false;
+  private lastRealtimeStatus: RealtimeChannelStatus = 'UNKNOWN';
+  private disposed = false;
   private report: StorageHealthReport | null = null;
 
   public constructor(options: SupabaseDriverOptions) {
@@ -143,6 +165,7 @@ export class SupabaseDriver implements StorageDriver {
     this.endpoint = options.endpoint;
     this.mode = options.mode;
     this.healthTimeoutMs = options.healthTimeoutMs ?? 1500;
+    this.onHealthChange = options.onHealthChange ?? null;
   }
 
   /* ---------------------------------------------------------------- lifecycle */
@@ -150,6 +173,12 @@ export class SupabaseDriver implements StorageDriver {
   public async initialize(): Promise<StorageHealthReport> {
     const startedAt = performanceNow();
     const checkedAt = new Date().toISOString();
+
+    // `HybridDataService` keeps this instance across engine switches and calls
+    // initialize() again when it returns to the live engine, so re-arm the
+    // status gate that dispose() closed: a freshly created subscription must be
+    // able to report its state even on a reused instance.
+    this.disposed = false;
 
     try {
       let probe = this.client.from('polls').select('id').limit(1);
@@ -218,6 +247,10 @@ export class SupabaseDriver implements StorageDriver {
     const channels = Array.from(this.subscriptions.values(), (entry) => entry.channel);
     this.subscriptions.clear();
     this.realtimeConnected = false;
+    this.lastRealtimeStatus = 'CLOSED';
+    // Set before tearing the channels down: their CLOSED callbacks must not be
+    // reported as a live-engine fault during an intentional shutdown.
+    this.disposed = true;
     await Promise.all(
       channels.map(async (channel) => {
         try {
@@ -435,6 +468,9 @@ export class SupabaseDriver implements StorageDriver {
 
     const channel = this.client.channel(`poll_channel_${pollId}`);
     const entry: PollSubscriptionEntry = { channel, listeners: new Set([listener]) };
+    // Register before subscribing so the status callback can always tell a live
+    // subscription from a channel that has already been released.
+    this.subscriptions.set(pollId, entry);
 
     const emit = (payload: unknown, table: RealtimePollDeltaEvent['table']): void => {
       this.dispatch(pollId, this.nowIso(), toDeltaEvent(payload, table));
@@ -453,23 +489,71 @@ export class SupabaseDriver implements StorageDriver {
     );
 
     channel.subscribe((status: unknown) => {
-      const normalized = typeof status === 'string' ? status : '';
-      this.realtimeConnected = normalized === 'SUBSCRIBED';
-      if (this.report) {
-        this.report = { ...this.report, isRealtimeConnected: this.realtimeConnected };
-      }
-      if (normalized === 'CHANNEL_ERROR' || normalized === 'TIMED_OUT') {
-        // Realtime is best effort: the hooks fall back to polling/refetch.
-        this.realtimeConnected = false;
-      }
-    });
+      const normalized = normalizeRealtimeStatus(status);
 
-    this.subscriptions.set(pollId, entry);
+      // A channel that is no longer subscribed to (engine switch, unmount,
+      // dispose) emits CLOSED as part of its teardown; that is not a fault and
+      // must not be reported as one.
+      if (this.disposed || this.subscriptions.get(pollId)?.channel !== channel) {
+        return;
+      }
+
+      this.realtimeConnected = normalized === 'SUBSCRIBED';
+      this.lastRealtimeStatus = normalized;
+      this.publishRealtimeHealth(normalized);
+    });
 
     return () => this.releaseListener(pollId, listener);
   }
 
   /* ------------------------------------------------------------------ internals */
+
+  /** Latest Realtime channel state observed by this driver. */
+  public getRealtimeStatus(): RealtimeChannelStatus {
+    return this.lastRealtimeStatus;
+  }
+
+  /**
+   * Rebuilds the health report for the current socket state and hands it to the
+   * hybrid service (ARCH-02).
+   *
+   * `status` deliberately stays `healthy` while the socket is down: the REST
+   * and RPC paths are untouched, and marking the engine degraded would make
+   * `HybridDataService.refreshConnection` switch to the offline engine — sending
+   * the next ballot to local storage instead of Postgres. The disconnect is
+   * reported through `isRealtimeConnected` and the message, which is exactly
+   * what `usePollRealtime` reads to start polling.
+   */
+  private publishRealtimeHealth(status: RealtimeChannelStatus): void {
+    const previous = this.report ?? this.getHealth();
+    const isDisconnected = DISCONNECT_STATUSES.includes(status);
+    const connectedMessage =
+      this.mode === 'supabase-docker'
+        ? `Connected to local Docker Supabase at ${this.endpoint}.`
+        : `Connected to hosted Supabase at ${this.endpoint}.`;
+
+    const next: StorageHealthReport = {
+      ...previous,
+      status: previous.status === 'offline' ? 'offline' : 'healthy',
+      isRealtimeConnected: this.realtimeConnected,
+      checkedAt: new Date().toISOString(),
+      message: this.realtimeConnected
+        ? `${connectedMessage} Realtime channel subscribed.`
+        : isDisconnected
+          ? `Realtime channel ${status}. Writes still go to Supabase; the dashboard polls for updates until the socket recovers.`
+          : previous.message,
+    };
+
+    this.report = next;
+
+    if (this.onHealthChange !== null) {
+      try {
+        this.onHealthChange(next);
+      } catch {
+        // A faulty observer must not break the realtime callback itself.
+      }
+    }
+  }
 
   /** True when at least one Realtime channel reports SUBSCRIBED. */
   public isRealtimeConnected(): boolean {

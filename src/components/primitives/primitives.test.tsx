@@ -6,6 +6,10 @@ import { MetricPill } from './MetricPill';
 import { HighContrastProgressBar } from './HighContrastProgressBar';
 import { StatusPulseBadge } from './StatusPulseBadge';
 import { ContrastCard } from './ContrastCard';
+import { APP_STORAGE_KEY_PREFIX, ErrorFallback, purgeApplicationStorage } from './ErrorBoundary';
+import { MOCK_STORE_KEYS } from '../../lib/storage/MockStorageEngine';
+import { CLIENT_UUID_STORAGE_KEY } from '../../lib/utils/fingerprint';
+import { installLocalStorage } from '../../test/browserEnv';
 
 /**
  * The primitives are pure presentational components, so they are verified by
@@ -299,5 +303,92 @@ describe('ContrastCard', () => {
   it('applies the requested density padding', () => {
     expect(renderToStaticMarkup(<ContrastCard density="compact">x</ContrastCard>)).toContain('p-3');
     expect(renderToStaticMarkup(<ContrastCard density="spacious">x</ContrastCard>)).toContain('p-5');
+  });
+});
+
+describe('ErrorFallback', () => {
+  const noop = (): void => undefined;
+
+  it('renders a high-contrast recovery terminal with both recovery actions', () => {
+    const html = renderToStaticMarkup(
+      <ErrorFallback error={new Error('Cannot read properties of undefined')} onReboot={noop} onPurge={noop} />,
+    );
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Critical fault // render aborted');
+    expect(html).toContain('Cannot read properties of undefined');
+    expect(html).toContain('Reboot Application');
+    expect(html).toContain('Purge Storage Cache');
+    expect(html).toContain('__poll_');
+    // Both recovery actions must satisfy the 48px touch-target floor.
+    expect(html.match(/min-h-\[52px\]/g) ?? []).toHaveLength(2);
+  });
+
+  it('labels the alert region for assistive technology', () => {
+    const html = renderToStaticMarkup(<ErrorFallback error={new Error('boom')} onReboot={noop} onPurge={noop} />);
+    expect(html).toContain('aria-labelledby="highbar-fault-title"');
+    expect(html).toContain('id="highbar-fault-title"');
+  });
+
+  it('omits the fault detail block when no error is available', () => {
+    const html = renderToStaticMarkup(<ErrorFallback error={null} onReboot={noop} onPurge={noop} />);
+    expect(html).not.toContain('Fault detail');
+    expect(html).toContain('Reboot Application');
+  });
+
+  it('shows at most eight frames of the component stack', () => {
+    const stack = Array.from({ length: 20 }, (_value, index) => `    at Layer${index}`).join('\n');
+    const html = renderToStaticMarkup(
+      <ErrorFallback error={new Error('boom')} componentStack={stack} onReboot={noop} onPurge={noop} />,
+    );
+    expect(html).toContain('at Layer0');
+    expect(html).toContain('at Layer7');
+    expect(html).not.toContain('at Layer8');
+  });
+});
+
+describe('purgeApplicationStorage', () => {
+  it('covers every storage key this application owns', () => {
+    // The boundary keeps its prefix local so it cannot be broken by the data
+    // layer it may have to recover from; this asserts the prefix still covers
+    // the keys the engines actually write.
+    const owned = [...Object.values(MOCK_STORE_KEYS), CLIENT_UUID_STORAGE_KEY];
+    expect(owned.length).toBeGreaterThan(0);
+    owned.forEach((key) => {
+      expect(key.startsWith(APP_STORAGE_KEY_PREFIX)).toBe(true);
+    });
+  });
+
+  it('removes only application keys and reports the count', () => {
+    const installed = installLocalStorage();
+    try {
+      const store = installed.value;
+      store.setItem(MOCK_STORE_KEYS.polls, '[]');
+      store.setItem(MOCK_STORE_KEYS.votes, '[]');
+      store.setItem(CLIENT_UUID_STORAGE_KEY, 'device-uuid');
+      store.setItem('unrelated_third_party_key', 'keep me');
+
+      expect(purgeApplicationStorage()).toBe(3);
+      expect(store.getItem(MOCK_STORE_KEYS.polls)).toBeNull();
+      expect(store.getItem(CLIENT_UUID_STORAGE_KEY)).toBeNull();
+      expect(store.getItem('unrelated_third_party_key')).toBe('keep me');
+    } finally {
+      installed.restore();
+    }
+  });
+
+  it('never throws when storage access is denied', () => {
+    const installed = installLocalStorage();
+    try {
+      const hostile = installed.value as unknown as { key: (index: number) => string | null };
+      const original = hostile.key;
+      hostile.key = () => {
+        throw new Error('SecurityError: storage access denied');
+      };
+      expect(purgeApplicationStorage()).toBe(0);
+      hostile.key = original;
+    } finally {
+      installed.restore();
+    }
   });
 });

@@ -61,7 +61,9 @@ export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
   });
 
   // The optimistic overlay wins while a write is in flight; the confirmed
-  // snapshot bridges the gap until the next authoritative read lands.
+  // snapshot bridges the gap until the next authoritative read lands. Both are
+  // already scoped to their own poll id by `useVoteSubmission` and by the reset
+  // below; the id check here is the last line of defence.
   const poll = useMemo<PollWithResults | null>(() => {
     if (submission.optimisticPoll !== null) {
       return submission.optimisticPoll;
@@ -77,9 +79,16 @@ export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
     return realtime.poll;
   }, [confirmedPoll, realtime.poll, submission.optimisticPoll]);
 
+  const realtimePollId = realtime.poll?.id ?? null;
+
+  // RACE-02: the confirmed snapshot is scoped to the poll it was produced for.
+  // Keying only on the slug was not enough — the same slug can resolve to a
+  // different poll id (recreated poll, engine switch to another backend) — and a
+  // snapshot that outlived its poll would render one poll's ballot as another
+  // poll's tally.
   useEffect(() => {
     setConfirmedPoll(null);
-  }, [activeSlug]);
+  }, [activeSlug, realtimePollId]);
 
   const { refetch } = realtime;
   useEffect(() => {

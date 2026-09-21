@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyOptimisticBallot, validateBallotSelection } from './useVoteSubmission';
+import {
+  applyOptimisticBallot,
+  isSettledForPoll,
+  selectOptimisticPoll,
+  validateBallotSelection,
+} from './useVoteSubmission';
 import { buildPollWithResults } from '../lib/storage/StorageDriver';
 import { FIXTURE_NOW, SAMPLE_OPTION_SPECS, makePoll, makePollOptions } from '../test/fixtures';
 import type { Poll, PollWithResults } from '../types';
@@ -168,5 +173,41 @@ describe('applyOptimisticBallot', () => {
     expect(optimistic.options).toEqual([]);
     expect(optimistic.hasUserVoted).toBe(false);
     expect(optimistic.totalSelections).toBe(0);
+  });
+});
+
+describe('optimistic overlay scoping (RACE-02)', () => {
+  it('applies the overlay only to the poll it was recorded against', () => {
+    const poll = buildPoll();
+    const firstOption = poll.options[0]?.id ?? '';
+
+    const overlay = selectOptimisticPoll(poll, { pollId: poll.id, optionIds: [firstOption] });
+    expect(overlay).not.toBeNull();
+    expect(overlay?.id).toBe(poll.id);
+    expect(overlay?.options[0]?.voteCount).toBe((poll.options[0]?.voteCount ?? 0) + 1);
+  });
+
+  it('refuses to render a stale overlay on a different poll', () => {
+    // The leak this guards: the visitor navigates to another poll while an
+    // overlay for the previous one is still pending, and that overlay's counts
+    // appear in the new poll's tally.
+    const previousPoll = buildPoll();
+    const nextPoll = buildPoll({ id: 'poll-fixture-9999', slug: 'another-poll' });
+
+    const pending = { pollId: previousPoll.id, optionIds: [previousPoll.options[0]?.id ?? ''] };
+    expect(selectOptimisticPoll(nextPoll, pending)).toBeNull();
+    expect(selectOptimisticPoll(null, pending)).toBeNull();
+    expect(selectOptimisticPoll(nextPoll, null)).toBeNull();
+  });
+
+  it('still applies the overlay when the poll id matches', () => {
+    const poll = buildPoll();
+    expect(selectOptimisticPoll(poll, { pollId: poll.id, optionIds: [] })).not.toBeNull();
+  });
+
+  it('only settles a submission against the poll it was submitted for', () => {
+    expect(isSettledForPoll('poll-a', 'poll-a')).toBe(true);
+    expect(isSettledForPoll('poll-a', 'poll-b')).toBe(false);
+    expect(isSettledForPoll('poll-a', null)).toBe(false);
   });
 });

@@ -25,3 +25,12 @@ export type { StatusPulseBadgeProps, StatusPulseSize, StatusPulseTone } from './
 
 export { ContrastCard } from './ContrastCard';
 export type { ContrastCardDensity, ContrastCardElement, ContrastCardProps } from './ContrastCard';
+
+export {
+  ErrorBoundary,
+  ErrorFallback,
+  APP_STORAGE_KEY_PREFIX,
+  purgeApplicationStorage,
+  rebootApplication,
+} from './ErrorBoundary';
+export type { ErrorBoundaryProps, ErrorFallbackProps } from './ErrorBoundary';

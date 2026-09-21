@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageHealthReport } from '../../types';
 import { DEFAULT_POLL_SLUG } from '../seed/initialMockData';
 import { createMemoryStorage } from '../utils/safeStorage';
 import { waitFor } from '../../test/browserEnv';
 import { HybridDataService } from './HybridDataService';
-import { isStorageError, type PollChangeNotification } from './StorageDriver';
+import { isStorageError, type PollChangeNotification, type StorageDriver } from './StorageDriver';
 
 const VOTER = 'a'.repeat(64);
 const FIXED_NOW = new Date('2026-03-01T12:00:00.000Z');
@@ -253,5 +253,149 @@ describe('HybridDataService engine control', () => {
   it('describes unexpected failures with a safe fallback message', () => {
     expect(HybridDataService.describeError(new Error('socket closed'))).toBe('socket closed');
     expect(HybridDataService.describeError('not an error')).toContain('Unexpected');
+  });
+});
+
+/** An instance whose bootstrap has not run yet (RACE-01 needs the first call). */
+async function createUninitializedService(): Promise<HybridDataService> {
+  await HybridDataService.resetInstance();
+  channelCounter += 1;
+  return HybridDataService.getInstance({
+    forceEngine: 'offline-mock',
+    ignoreEnvironment: true,
+    mock: {
+      storage: createMemoryStorage(),
+      now: () => FIXED_NOW,
+      channelName: `uninitialized-channel-${channelCounter}`,
+    },
+  });
+}
+
+const REALTIME_DROP_REPORT: StorageHealthReport = {
+  engine: 'supabase',
+  mode: 'supabase-cloud',
+  status: 'healthy',
+  isConfigured: true,
+  isRealtimeConnected: false,
+  measuredLatencyMs: 24,
+  checkedAt: '2026-03-01T12:00:00.000Z',
+  message: 'Realtime channel CHANNEL_ERROR. Writes still go to Supabase; the dashboard polls for updates.',
+  endpoint: 'https://demo-project.supabase.co',
+};
+
+describe('HybridDataService bootstrap recovery (RACE-01)', () => {
+  it('does not cache a rejected bootstrap, so a later call can retry', async () => {
+    const instance = await createUninitializedService();
+    const internals = instance as unknown as { bootstrap: () => Promise<StorageHealthReport> };
+    const spy = vi.spyOn(internals, 'bootstrap');
+    spy.mockRejectedValueOnce(new Error('transient probe failure'));
+
+    await expect(instance.initialize()).rejects.toThrow('transient probe failure');
+    // Allow the rejection handler installed by initialize() to run.
+    await Promise.resolve();
+
+    const recovered = await instance.initialize();
+    expect(recovered.status).toBe('healthy');
+    expect(recovered.engine).toBe('offline-mock');
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    spy.mockRestore();
+  });
+
+  it('shares the successful attempt with every later caller', async () => {
+    const instance = await createUninitializedService();
+    const internals = instance as unknown as { bootstrap: () => Promise<StorageHealthReport> };
+    const spy = vi.spyOn(internals, 'bootstrap');
+
+    const [first, second] = await Promise.all([instance.initialize(), instance.initialize()]);
+    expect(first).toBe(second);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    spy.mockRestore();
+  });
+
+  it('re-probes after a failure instead of replaying the rejection', async () => {
+    const instance = await createUninitializedService();
+    const internals = instance as unknown as { bootstrap: () => Promise<StorageHealthReport> };
+    const spy = vi.spyOn(internals, 'bootstrap');
+
+    spy.mockRejectedValueOnce(new Error('first failure'));
+    spy.mockRejectedValueOnce(new Error('second failure'));
+
+    await expect(instance.initialize()).rejects.toThrow('first failure');
+    await Promise.resolve();
+    await expect(instance.initialize()).rejects.toThrow('second failure');
+    await Promise.resolve();
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect((await instance.initialize()).status).toBe('healthy');
+    expect(spy).toHaveBeenCalledTimes(3);
+
+    spy.mockRestore();
+  });
+});
+
+describe('HybridDataService realtime disconnect propagation (ARCH-02)', () => {
+  it('publishes a driver health report to every status listener', () => {
+    // White-box: the publishing path only runs while the Supabase driver is the
+    // active engine, which cannot be constructed in a unit test without live
+    // credentials. Both private fields are pointed at the same stand-in, so the
+    // identity guard holds — that identity is all `adoptDriverHealth` inspects.
+    const standIn = {
+      kind: 'supabase',
+      mode: 'supabase-cloud',
+      // The service disposes the live driver on reset; the stand-in honours that
+      // contract so the injected object cannot break test teardown.
+      dispose: async (): Promise<void> => undefined,
+    } as unknown as StorageDriver;
+    const internals = service as unknown as {
+      supabaseDriver: StorageDriver | null;
+      activeDriver: StorageDriver;
+    };
+    internals.supabaseDriver = standIn;
+    internals.activeDriver = standIn;
+
+    const updates: StorageHealthReport[] = [];
+    const unsubscribe = service.subscribeToStatus((report) => updates.push(report));
+
+    service.adoptDriverHealth(REALTIME_DROP_REPORT);
+
+    expect(updates).toEqual([REALTIME_DROP_REPORT]);
+    expect(service.getStatus()).toEqual(REALTIME_DROP_REPORT);
+    // `usePollRealtime` reads exactly this to switch on its polling fallback.
+    expect(service.getStatus().isRealtimeConnected).toBe(false);
+    expect(service.isLive()).toBe(true);
+
+    unsubscribe();
+  });
+
+  it('keeps the engine selected: a socket drop is not an offline fallback', () => {
+    service.adoptDriverHealth(REALTIME_DROP_REPORT);
+    expect(service.isLive()).toBe(false);
+    expect(service.getEngineKind()).toBe('offline-mock');
+  });
+
+  it('ignores health reports from a driver that is not the active engine', () => {
+    const updates: StorageHealthReport[] = [];
+    const unsubscribe = service.subscribeToStatus((report) => updates.push(report));
+    const before = service.getStatus();
+
+    service.adoptDriverHealth(REALTIME_DROP_REPORT);
+
+    expect(updates).toHaveLength(0);
+    expect(service.getStatus()).toBe(before);
+
+    unsubscribe();
+  });
+
+  it('ignores a report that does not belong to the live engine', () => {
+    const updates: StorageHealthReport[] = [];
+    const unsubscribe = service.subscribeToStatus((report) => updates.push(report));
+
+    service.adoptDriverHealth({ ...REALTIME_DROP_REPORT, engine: 'offline-mock', mode: 'offline-mock' });
+
+    expect(updates).toHaveLength(0);
+
+    unsubscribe();
   });
 });

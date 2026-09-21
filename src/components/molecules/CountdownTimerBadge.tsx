@@ -88,6 +88,17 @@ export function resolveCountdownState(
   return { remainingMs, isExpired: false, tone, text: formatRemainingTime(remainingMs) };
 }
 
+/**
+ * PERF-01: true only for a live running -> expired transition. A poll that is
+ * already expired when the badge mounts (a refresh after the deadline, a card
+ * scrolled into view, a remount after recovery) reports `wasRunning === false`
+ * and must not notify, or every mount would fire the expiry handler and trigger
+ * a needless refetch.
+ */
+export function shouldNotifyExpiry(wasRunning: boolean, isExpired: boolean, isClosed: boolean): boolean {
+  return wasRunning && isExpired && !isClosed;
+}
+
 const TONE_TEXT: Readonly<Record<StatusPulseTone, string>> = {
   live: 'text-accent-emerald',
   simulated: 'text-accent-amber',
@@ -128,6 +139,11 @@ export const CountdownTimerBadge: React.FC<CountdownTimerBadgeProps> = ({
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
 
+  // PERF-01: seeded from the first render, so a poll that mounts already
+  // expired (a refresh after the deadline, a card scrolling into view, a
+  // remount after recovery) is not mistaken for a running -> expired edge.
+  const wasRunningRef = useRef(!state.isExpired);
+
   useEffect(() => {
     if (state.isExpired) {
       return;
@@ -143,10 +159,12 @@ export const CountdownTimerBadge: React.FC<CountdownTimerBadgeProps> = ({
   }, [state.isExpired, expiresAt, isClosed]);
 
   useEffect(() => {
-    if (state.isExpired && !isClosed) {
+    const wasRunning = wasRunningRef.current;
+    wasRunningRef.current = !state.isExpired;
+
+    if (shouldNotifyExpiry(wasRunning, state.isExpired, isClosed)) {
       onExpireRef.current?.();
     }
-    // Only fires on the transition into the expired state.
   }, [state.isExpired, isClosed]);
 
   const isOpenEnded = !Number.isFinite(state.remainingMs) && !state.isExpired;
