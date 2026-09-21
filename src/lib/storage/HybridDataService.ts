@@ -512,4 +512,16 @@ export class HybridDataService {
       });
     });
   }
+
+  /**
+   * Wipes the offline ballot store back to the shipped demo dataset and tells
+   * every subscriber to re-read. Only the mock engine keeps client-side state,
+   * so on a live Supabase engine this is a no-op that still reports health.
+   */
+  public async resetOfflineData(): Promise<StorageHealthReport> {
+    await this.initialize();
+    this.mockDriver.resetToSeed();
+    await this.notifyEngineChange('local-write');
+    return this.report;
+  }
 }

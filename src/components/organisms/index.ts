@@ -5,3 +5,6 @@
 
 export { HighContrastRealtimeBarChart } from './HighContrastRealtimeBarChart';
 export type { HighContrastRealtimeBarChartProps } from './HighContrastRealtimeBarChart';
+
+export { InteractiveVotingBooth } from './InteractiveVotingBooth';
+export type { InteractiveVotingBoothProps } from './InteractiveVotingBooth';
