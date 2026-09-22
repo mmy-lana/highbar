@@ -152,6 +152,10 @@ begin
   -- a caller cannot pin a ballot on another user's account.
   v_user_id := auth.uid();
 
+  -- SEC-03: serialize concurrent ballot attempts per voter on this poll to eliminate
+  -- Read Committed TOCTOU race conditions where concurrent requests double-cast.
+  perform pg_advisory_xact_lock(hashtext(p_poll_id::text), hashtext(p_voter_fingerprint));
+
   if p_voter_fingerprint is null or char_length(trim(p_voter_fingerprint)) < 16 then
     raise exception 'A valid voter fingerprint is required';
   end if;
@@ -369,6 +373,44 @@ $$;
 
 revoke all on function public.create_poll_with_options(text, text, text, text, timestamptz, boolean, integer, jsonb) from public;
 
+-- 7d. RECENT POLL ACTIVITY RPC ------------------------------------------------
+-- DATA-04: provides a sanitized public activity stream without exposing raw
+-- voter fingerprints or granting SELECT privileges on `public.votes`.
+create or replace function public.get_recent_poll_activity(
+  p_poll_id uuid,
+  p_limit integer default 25
+)
+returns table (
+  id uuid,
+  poll_id uuid,
+  option_id uuid,
+  created_at timestamptz,
+  fingerprint_preview text,
+  option_text text,
+  color_token text
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select
+    v.id,
+    v.poll_id,
+    v.option_id,
+    v.created_at,
+    substr(v.voter_fingerprint, 1, 8) as fingerprint_preview,
+    o.text as option_text,
+    o.color_token
+  from public.votes v
+  join public.poll_options o on o.id = v.option_id
+  where v.poll_id = p_poll_id
+  order by v.created_at desc
+  limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+revoke all on function public.get_recent_poll_activity(uuid, integer) from public;
+
 -- 8. REALTIME PUBLICATION -----------------------------------------------------
 do $$
 begin
@@ -454,6 +496,7 @@ begin
       execute format('grant insert on public.poll_options to %I', v_role);
       execute format('grant execute on function public.cast_ballot(uuid, uuid[], text, uuid) to %I', v_role);
       execute format('grant execute on function public.get_voter_ballot(uuid, text) to %I', v_role);
+      execute format('grant execute on function public.get_recent_poll_activity(uuid, integer) to %I', v_role);
       execute format(
         'grant execute on function public.create_poll_with_options(text, text, text, text, timestamptz, boolean, integer, jsonb) to %I',
         v_role

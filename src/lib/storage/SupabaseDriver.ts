@@ -28,7 +28,6 @@ import type {
   RealtimePollDeltaEvent,
   StorageHealthReport,
   StorageMode,
-  VoteRow,
 } from '../../types';
 import { ensureColorToken } from '../utils/colorContrast';
 import { createEntropyToken } from '../utils/id';
@@ -305,40 +304,53 @@ export class SupabaseDriver implements StorageDriver {
     limit: number = DEFAULT_ACTIVITY_LIMIT,
   ): Promise<readonly LiveVoteEvent[]> {
     const safeLimit = Math.max(1, Math.trunc(limit));
-    const { data, error } = await this.client
-      .from('votes')
-      .select('id,poll_id,option_id,user_id,voter_fingerprint,created_at')
-      .eq('poll_id', pollId)
-      .order('created_at', { ascending: false })
-      .limit(safeLimit);
 
-    if (error) {
-      // The reference schema grants no SELECT policy on `public.votes`, so the
-      // activity feed legitimately returns nothing until one is added.
+    // DATA-04: read sanitized audit events through the SECURITY DEFINER RPC
+    // rather than attempting a raw SELECT against the ungranted `votes` table.
+    const { data, error } = await this.client.rpc('get_recent_poll_activity', {
+      p_poll_id: pollId,
+      p_limit: safeLimit,
+    });
+
+    if (error || !Array.isArray(data)) {
       return [];
     }
 
-    const rows = (data ?? []) as VoteRow[];
-    if (rows.length === 0) {
-      return [];
-    }
-
-    const optionById = new Map((await this.loadOptions(pollId)).map((option) => [option.id, option] as const));
-
-    return rows
-      .map((row): LiveVoteEvent | null => {
-        const option = optionById.get(row.option_id);
-        if (!option) {
+    return data
+      .map((row: unknown): LiveVoteEvent | null => {
+        if (row === null || typeof row !== 'object') {
           return null;
         }
+        const candidate = row as {
+          readonly id?: unknown;
+          readonly poll_id?: unknown;
+          readonly option_id?: unknown;
+          readonly created_at?: unknown;
+          readonly fingerprint_preview?: unknown;
+          readonly option_text?: unknown;
+          readonly color_token?: unknown;
+        };
+
+        if (
+          typeof candidate.id !== 'string' ||
+          typeof candidate.poll_id !== 'string' ||
+          typeof candidate.option_id !== 'string' ||
+          typeof candidate.created_at !== 'string' ||
+          typeof candidate.fingerprint_preview !== 'string' ||
+          typeof candidate.option_text !== 'string' ||
+          typeof candidate.color_token !== 'string'
+        ) {
+          return null;
+        }
+
         return {
-          id: row.id,
-          pollId: row.poll_id,
-          optionId: row.option_id,
-          optionText: option.text,
-          colorToken: option.colorToken,
-          createdAt: row.created_at,
-          fingerprintPreview: row.voter_fingerprint.slice(0, 8),
+          id: candidate.id,
+          pollId: candidate.poll_id,
+          optionId: candidate.option_id,
+          optionText: candidate.option_text,
+          colorToken: candidate.color_token,
+          createdAt: candidate.created_at,
+          fingerprintPreview: candidate.fingerprint_preview,
           source: 'remote',
         };
       })
