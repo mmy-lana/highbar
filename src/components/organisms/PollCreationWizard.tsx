@@ -192,7 +192,16 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
       if (current.options.length <= POLL_LIMITS.minOptions) {
         return current;
       }
-      return { ...current, options: current.options.filter((option) => option.id !== id) };
+      const nextOptions = current.options.filter((option) => option.id !== id);
+      const clampedMaxChoices = current.allowMultiple
+        ? Math.max(1, Math.min(current.maxChoices, nextOptions.length))
+        : 1;
+
+      return {
+        ...current,
+        options: nextOptions,
+        maxChoices: clampedMaxChoices,
+      };
     });
   }, []);
 

@@ -90,6 +90,22 @@ export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
     setConfirmedPoll(null);
   }, [activeSlug, realtimePollId]);
 
+  // NAV-01: synchronize active slug changes to the address bar without full page reloads
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location || !window.history) {
+      return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('poll') !== activeSlug) {
+        url.searchParams.set('poll', activeSlug);
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch {
+      // Fall through in restricted or non-standard URL contexts
+    }
+  }, [activeSlug]);
+
   const { refetch } = realtime;
   useEffect(() => {
     if (submission.lastReceipt === null) {
