@@ -91,6 +91,8 @@ export function usePollRealtime(
 
       if (mode === 'initial') {
         setIsLoading(true);
+        setPoll(null);
+        setError(null);
       } else {
         setIsRefreshing(true);
       }

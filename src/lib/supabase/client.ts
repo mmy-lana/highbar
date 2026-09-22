@@ -119,5 +119,15 @@ export function resolveForcedEngine(): StorageEngineKind | null {
 
 /** Resolves the poll rendered on first paint, with a safe seeded fallback. */
 export function resolveDefaultPollSlug(): string {
+  if (typeof window !== 'undefined' && window.location?.search) {
+    try {
+      const param = new URLSearchParams(window.location.search).get('poll');
+      if (param !== null && param.trim() !== '') {
+        return param.trim();
+      }
+    } catch {
+      // Fall through to environment or default constants if URL parsing fails
+    }
+  }
   return readEnvVar('VITE_POLL_DEFAULT_SLUG') ?? DEFAULT_POLL_SLUG;
 }

@@ -151,7 +151,11 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
     : 'Choose one option, then cast your ballot.';
 
   return (
-    <section
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        handleSubmit();
+      }}
       aria-label={`Voting booth for ${poll.title}`}
       className={cn('flex flex-col gap-4', className)}
     >
@@ -278,16 +282,16 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
             </HighContrastButton>
           )}
           <HighContrastButton
+            type="submit"
             variant="primary"
             isLoading={isSubmitting}
             loadingLabel="Casting ballot"
             disabled={!isBallotValid || isLocked}
-            onClick={handleSubmit}
           >
             {hasVoted ? 'Ballot cast' : 'Cast ballot'}
           </HighContrastButton>
         </div>
       </div>
-    </section>
+    </form>
   );
 };
