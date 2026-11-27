@@ -5,6 +5,89 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HIGHBAR // Real-Time Polling Dashboard</title>
+    <meta
+      name="description"
+      content="Real-time polling demo: multi-tab vote sync in milliseconds, exact 100.0% Hare-Niemeyer share math, zero-login double-vote deterrence, and WCAG AAA charts."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://highbar-woad.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HIGHBAR" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="HIGHBAR // Real-Time Polling Dashboard" />
+    <meta
+      property="og:description"
+      content="Real-time polling demo: multi-tab vote sync in milliseconds, exact 100.0% Hare-Niemeyer share math, zero-login double-vote deterrence, and WCAG AAA charts."
+    />
+    <meta property="og:url" content="https://highbar-woad.vercel.app/" />
+    <meta property="og:image" content="https://highbar-woad.vercel.app/favicon.svg" />
+    <meta property="og:image:alt" content="HIGHBAR logo: a cyan bar-chart glyph" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="HIGHBAR // Real-Time Polling Dashboard" />
+    <meta
+      name="twitter:description"
+      content="Real-time polling demo: multi-tab vote sync in milliseconds, exact 100.0% Hare-Niemeyer share math, zero-login double-vote deterrence, and WCAG AAA charts."
+    />
+    <meta name="twitter:image" content="https://highbar-woad.vercel.app/favicon.svg" />
+    <script>
+      /* Per-poll head metadata for ?poll=<slug> deep links (SEO-001).
+         NOTE: this inline block is pinned by hash in the Content-Security-Policy
+         of vercel.json (script-src 'sha256-...'). Any edit to this script
+         requires recomputing that hash from the built dist/index.html. */
+      (function () {
+        var SITE_URL = 'https://highbar-woad.vercel.app';
+        var GENERIC_DESCRIPTION =
+          'Real-time polling demo: cast a ballot and watch tallies sync across browser tabs in milliseconds.';
+        var POLLS = {
+          'tech-stack-choice': {
+            title: 'Which stack ships the fastest in 2026?',
+            description:
+              'Benchmark poll for the realtime engine. Vote for the frontend stack you would start a production dashboard with today.',
+          },
+          'dark-mode-vs-light': {
+            title: 'Dark mode forever, or light mode purist?',
+            description:
+              'Interface preference pulse. The winner decides the default theme of the next dashboard release.',
+          },
+          'high-stakes-architecture': {
+            title: 'High stakes architecture review',
+            description:
+              'Multi-select ballot: pick up to two architectures you would defend in a scale review. Closes shortly, watch the countdown.',
+          },
+        };
+
+        function setAttr(selector, attribute, value) {
+          var node = document.head.querySelector(selector);
+          if (node) node.setAttribute(attribute, value);
+        }
+
+        function applyHead() {
+          var slug = '';
+          try {
+            slug = (new URLSearchParams(window.location.search).get('poll') || '').trim();
+          } catch (error) {
+            slug = '';
+          }
+          if (!slug) return;
+          var poll = Object.prototype.hasOwnProperty.call(POLLS, slug) ? POLLS[slug] : null;
+          var humanSlug = slug.replace(/[-_]+/g, ' ').trim();
+          var title = poll ? poll.title + ' // HIGHBAR' : 'HIGHBAR // Poll — ' + humanSlug;
+          var description = poll ? poll.description : GENERIC_DESCRIPTION;
+          var url = SITE_URL + '/?poll=' + encodeURIComponent(slug);
+          document.title = title;
+          setAttr('meta[name="description"]', 'content', description);
+          setAttr('link[rel="canonical"]', 'href', url);
+          setAttr('meta[property="og:title"]', 'content', title);
+          setAttr('meta[property="og:description"]', 'content', description);
+          setAttr('meta[property="og:url"]', 'content', url);
+          setAttr('meta[name="twitter:title"]', 'content', title);
+          setAttr('meta[name="twitter:description"]', 'content', description);
+        }
+
+        applyHead();
+        window.addEventListener('popstate', applyHead);
+      })();
+    </script>
   </head>
   <body class="bg-[#06080F] text-white antialiased">
     <div id="root"></div>

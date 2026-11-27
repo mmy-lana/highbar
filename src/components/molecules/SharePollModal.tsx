@@ -79,6 +79,22 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
     }
   }, [isOpen]);
 
+  // A11Y-002: remember the element that opened the sheet (the "Copy link"
+  // trigger) and return keyboard focus to it when the sheet closes, instead of
+  // dropping focus onto <body>. Keyed on `isOpen` only, so re-renders while the
+  // sheet is open never re-capture the trigger or steal focus mid-dialog.
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') {
+      return;
+    }
+    const trigger = document.activeElement;
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus();
+      }
+    };
+  }, [isOpen]);
+
   // Escape closes the sheet, and the page behind it stops scrolling.
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') {

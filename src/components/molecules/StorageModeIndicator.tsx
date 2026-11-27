@@ -120,10 +120,10 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
           detail={presentation.detail}
           isPulsing={report.status === 'healthy'}
         />
-        <p className="font-mono text-[11px] text-text-muted" title={presentation.endpointLabel}>
+        <p className="font-mono text-[11px] text-[#b9c4d4]" title={presentation.endpointLabel}>
           {truncateEndpoint(presentation.endpointLabel)} · {presentation.realtimeLabel} · checked {checkedLabel}
         </p>
-        <p className="font-mono text-[11px] text-text-muted">{report.message}</p>
+        <p className="font-mono text-[11px] text-[#b9c4d4]">{report.message}</p>
       </div>
 
       {showDeveloperControls && (
@@ -149,7 +149,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
                     isActive
                       ? 'bg-accent-cyan text-surface-obsidian'
-                      : 'bg-surface-track text-text-muted hover:text-white',
+                      : 'bg-surface-track text-[#b9c4d4] hover:text-white',
                     (isSwitching || onRequestEngine === undefined) && 'cursor-not-allowed opacity-60',
                   )}
                 >

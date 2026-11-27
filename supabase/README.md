@@ -29,7 +29,7 @@ Both migrations are idempotent and can be replayed safely.
 
 ## Verification
 
-The data layer is covered by 130 headless tests:
+The data layer is covered by 168 headless tests:
 
 ```bash
 pnpm run test        # Hare-Niemeyer math, fingerprinting, seed integrity, both drivers

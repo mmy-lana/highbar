@@ -1,0 +1,7 @@
+# robots.txt for https://highbar-woad.vercel.app (SEO-002)
+# HIGHBAR is a public demo SPA. Poll deep links (/?poll=<slug>) are canonical
+# poll routes and are allowed for indexing. No sitemap is published: the poll
+# set is small, client-rendered, and discoverable via share URLs.
+
+User-agent: *
+Allow: /

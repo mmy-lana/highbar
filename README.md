@@ -4,10 +4,10 @@
 > Stack: React 19 · TypeScript · Tailwind CSS v4 · Supabase Realtime + Web Locks Broadcast
 
 ```
-+-----------------------------------------------------------------------------------+
-|  [0ms Multi-Tab Sync]   [Exact 100.0% Rounding]   [Zero-Login Anti-Double Vote]  |
-|  [WCAG AAA High Contrast]   [Automatic Supabase <-> BroadcastChannel Failover]    |
-+-----------------------------------------------------------------------------------+
++----------------------------------------------------------------------------------------------+
+|  [Real-Time Multi-Tab Sync]   [Exact 100.0% Rounding]   [Zero-Login Double-Vote Deterrence]  |
+|  [WCAG AAA High Contrast]   [Automatic Supabase <-> BroadcastChannel Failover]               |
++----------------------------------------------------------------------------------------------+
 ```
 
 ---
@@ -16,7 +16,7 @@
 
 1. Open [highbar-woad.vercel.app](https://highbar-woad.vercel.app) in **two side-by-side browser tabs**.
 2. Click any choice and hit **Cast Ballot** on Tab A.
-3. Watch Tab B recalculate distribution bars, leading badges, and vote deltas in under **50ms** with zero page refresh.
+3. Watch Tab B recalculate distribution bars, leading badges, and vote deltas in tens of milliseconds (54 ms measured end-to-end in a two-tab check) with zero page refresh.
 
 No sign-in required. No telemetry lag. Guaranteed exact 100.0% percentage distribution math.
 
@@ -27,12 +27,21 @@ No sign-in required. No telemetry lag. Guaranteed exact 100.0% percentage distri
 Most voting applications break under basic enterprise scrutiny:
 * **Rounding Drift:** Naive float math sums to `99.9%` or `100.1%`. HIGHBAR implements the mathematical **Hare-Niemeyer (Largest Remainder)** algorithm so shares always equal exactly `100.0%`.
 * **Fragile WebSockets:** If Supabase drops or credentials expire, typical dashboards freeze or crash. HIGHBAR uses a **dual-driver abstraction**: it transparently fails over to `BroadcastChannel` + `localStorage` guarded by the browser's native **Web Locks API**.
-* **Vote Stuffing:** Cryptographic client-side **SHA-256 device entropy** fingerprinting prevents duplicate submissions without forcing users through a login wall.
+* **Vote Stuffing:** Cryptographic client-side **SHA-256 device entropy** fingerprinting discourages duplicate submissions per device without forcing users through a login wall. It is a soft barrier, not a guarantee: clearing site data, a private window, or another browser starts from a fresh fingerprint.
 * **Low-Contrast Charting:** Engineered to strict **WCAG AAA standards** (>= 7:1 text, >= 4.5:1 UI components) on an obsidian canvas (`#06080F`) with instant keyboard control and native form landmarks.
 
 ---
 
 ## Quick Start
+
+### Prerequisites
+
+| Tool | Supported versions | Notes |
+| :--- | :--- | :--- |
+| Node.js | `^20.19.0 \|\| >=22.12.0` | Enforced via `engines` in `package.json`; matches Vite 8's requirement. CI runs the full gate on the minimum (20.19) and on 22. |
+| pnpm | `>= 10` (CI uses 11) | Pinned via `packageManager`; `corepack enable` will pick it up automatically. |
+
+Earlier Node lines (18.x, early 20.x) are not supported and will fail during `vite build` with opaque errors.
 
 ```bash
 pnpm install
@@ -40,10 +49,6 @@ pnpm run dev            # http://localhost:5173 -> boots into zero-config offlin
 ```
 
 No environment variables are required to evaluate. With no database credentials set, the engine boots into its native broadcast mode pre-seeded with 3 benchmark polls.
-```
-
-* Injects an immediate interactive multi-tab challenge and live deployment link above the fold to capture evaluator attention within 3 seconds.
-* Explicitly highlights core algorithmic and security differentiators (Hare-Niemeyer math, dual-layer failover, cryptographic deduplication).
 
 ---
 
@@ -129,7 +134,7 @@ carried by text as well as colour, the chart is a labelled `progressbar` per row
 ## Verification
 
 ```bash
-pnpm run verify      # typecheck + 290 tests + production build
+pnpm run verify      # typecheck + 355 tests + production build
 ```
 
 Automated coverage includes: Hare-Niemeyer edge cases, WCAG contrast measurements, fingerprint
@@ -159,3 +164,25 @@ closed-poll refusal and `anon`-role RLS reads.
 
 See `.env.example`. All values are optional: an unconfigured deployment is a fully working offline
 demo rather than a broken one.
+
+## Known limitations
+
+* **Double-vote deterrence is a soft barrier, not a guarantee.** Ballot deduplication keys on a
+  client-side device fingerprint (SHA-256 over a locally generated UUID). It discourages casual
+  duplicate voting per device, but a determined user can vote again by clearing site data (including
+  the app's own "Reset local data" action), using a private window, or switching browsers — each
+  yields a fresh fingerprint that `cast_ballot` cannot distinguish from a new device. For anonymous
+  opinion polls this is an accepted trade-off of the zero-login design; do not present results as
+  stuffing-proof.
+* **Link previews use an SVG `og:image`.** The Open Graph/Twitter image points at
+  `public/favicon.svg`; most social crawlers (Facebook, LinkedIn, Slack) do not render SVG previews
+  and will fall back to no card. Ship a raster PNG/JPEG `og:image` (e.g. 1200×630) if link-card
+  fidelity matters.
+* **The CSP pins the head script by hash.** `vercel.json`'s `Content-Security-Policy` allows the
+  inline per-poll metadata script via a `script-src 'sha256-…'` hash. Any edit to that `<script>`
+  block in `index.html` requires recomputing the hash (from the built `dist/index.html`) and
+  updating `vercel.json`, or the metadata script will be blocked by the CSP.
+
+## License
+
+MIT © 2026 Muhammad Maulana Yusuf — see [`LICENSE`](LICENSE).

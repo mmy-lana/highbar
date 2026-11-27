@@ -147,9 +147,11 @@ export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <span aria-hidden="true" className="inline-block h-3 w-3 animate-highbar-pulse bg-accent-cyan" />
-            <span className="truncate font-mono text-sm font-black uppercase tracking-wider">
+            {/* A11Y-001: the brand wordmark is the page-level <h1> (single h1
+                per route); section headings stay <h2>, giving an h1→h2 descent. */}
+            <h1 className="truncate font-mono text-sm font-black uppercase tracking-wider">
               Highbar // realtime poll engine
-            </span>
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -193,6 +195,17 @@ export const PollDashboardShell: React.FC<PollDashboardShellProps> = ({
           onRequestEngine={(kind) => void engine.requestEngine(kind)}
           onRefresh={() => void engine.refresh({ force: true })}
           onResetOfflineData={() => {
+            // UI-001: one misclick used to irreversibly wipe locally created
+            // polls and ballots — require explicit confirmation first.
+            const proceed =
+              typeof window === 'undefined' ||
+              typeof window.confirm !== 'function' ||
+              window.confirm(
+                'Reset local data? Locally created polls and ballots will be permanently deleted and the shipped demo dataset restored.',
+              );
+            if (!proceed) {
+              return;
+            }
             void engine.resetOfflineData();
             setNotice('Offline ballots reset to the shipped demo dataset.');
           }}
