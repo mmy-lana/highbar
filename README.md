@@ -39,7 +39,7 @@ Most voting applications break under basic enterprise scrutiny:
 | Tool | Supported versions | Notes |
 | :--- | :--- | :--- |
 | Node.js | `^20.19.0 \|\| >=22.12.0` | Enforced via `engines` in `package.json`; matches Vite 8's requirement. CI runs the full gate on the minimum (20.19) and on 22. |
-| pnpm | `>= 10` (CI uses 11) | Pinned via `packageManager`; `corepack enable` will pick it up automatically. |
+| pnpm | `>= 10` (CI uses 10) | Pinned via `packageManager` (10.x — the newest line that still runs on Node 20.19); `corepack enable` will pick it up automatically. |
 
 Earlier Node lines (18.x, early 20.x) are not supported and will fail during `vite build` with opaque errors.
 

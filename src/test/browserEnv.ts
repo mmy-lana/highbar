@@ -91,7 +91,10 @@ export function installLockManager(): InstalledGlobal<LockManagerRecorder> {
     },
   };
 
-  const navigatorRef = globalThis.navigator as Navigator & { locks?: unknown };
+  // Node >= 21 exposes a global `navigator`; the 20.19 line does not, so fall
+  // back to a plain object to keep the Web Locks guard testable on every leg.
+  const globalNavigator = globalThis as { navigator?: Navigator };
+  const navigatorRef = (globalNavigator.navigator ??= {} as Navigator) as Navigator & { locks?: unknown };
   const previous = Object.getOwnPropertyDescriptor(navigatorRef, 'locks');
   Object.defineProperty(navigatorRef, 'locks', { value: locks, configurable: true, writable: true });
 

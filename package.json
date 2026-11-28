@@ -13,7 +13,7 @@
     "verify": "pnpm run typecheck && pnpm run test && pnpm run build",
     "preview": "vite preview"
   },
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": "^20.19.0 || >=22.12.0",
     "pnpm": ">=10"
