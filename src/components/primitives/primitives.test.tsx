@@ -273,12 +273,16 @@ describe('ContrastCard', () => {
     expect(html).toContain('footer-note');
   });
 
-  it('draws four corner tick marks by default and none when disabled', () => {
-    const withTicks = renderToStaticMarkup(<ContrastCard tickColor="#00FF88">x</ContrastCard>);
+  it('draws corner tick marks only when opted in (quiet by default)', () => {
+    const withTicks = renderToStaticMarkup(
+      <ContrastCard showCornerTicks tickColor="#00FF88">
+        x
+      </ContrastCard>,
+    );
     expect(withTicks.match(/pointer-events-none absolute/g) ?? []).toHaveLength(4);
     expect(withTicks).toContain('border-color:#00FF88');
 
-    const withoutTicks = renderToStaticMarkup(<ContrastCard showCornerTicks={false}>x</ContrastCard>);
+    const withoutTicks = renderToStaticMarkup(<ContrastCard>x</ContrastCard>);
     expect(withoutTicks).not.toContain('pointer-events-none absolute');
   });
 

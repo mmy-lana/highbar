@@ -73,7 +73,7 @@ describe('PollDashboardShell', () => {
     expect(html).toContain('Create new poll');
     expect(html).toContain('Establishing secure realtime connection');
     expect(html).toContain('Storage engine override');
-    expect(html).toContain('High-contrast accessibility engine');
+    expect(html).toContain('accessible realtime polls');
   });
 
   it('reports the initial engine state before the probe completes', () => {

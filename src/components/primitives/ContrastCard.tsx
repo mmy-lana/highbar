@@ -7,14 +7,14 @@ export type ContrastCardElement = 'section' | 'article' | 'aside' | 'div';
 
 export interface ContrastCardProps {
   readonly children: React.ReactNode;
-  /** Small uppercase label rendered above the title. */
+  /** Small label rendered above the title. */
   readonly eyebrow?: string;
   readonly title?: string;
   readonly description?: string;
   readonly actions?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly density?: ContrastCardDensity;
-  /** Corner tick marks; disable for nested cards to avoid visual noise. */
+  /** Corner tick marks; opt in on the primary card only to avoid visual noise. */
   readonly showCornerTicks?: boolean;
   readonly tickColor?: string;
   readonly className?: string;
@@ -38,10 +38,10 @@ const CornerTicks: React.FC<CornerTicksProps> = ({ color }) => (
   <>
     {(
       [
-        ['-top-px -left-px', 'border-t-2 border-l-2'],
-        ['-top-px -right-px', 'border-t-2 border-r-2'],
-        ['-bottom-px -left-px', 'border-b-2 border-l-2'],
-        ['-bottom-px -right-px', 'border-b-2 border-r-2'],
+        ['-top-px -left-px', 'border-t border-l'],
+        ['-top-px -right-px', 'border-t border-r'],
+        ['-bottom-px -left-px', 'border-b border-l'],
+        ['-bottom-px -right-px', 'border-b border-r'],
       ] as const
     ).map(([position, edges]) => (
       <span
@@ -66,7 +66,7 @@ export const ContrastCard: React.FC<ContrastCardProps> = ({
   actions,
   footer,
   density = 'regular',
-  showCornerTicks = true,
+  showCornerTicks = false,
   tickColor = '#00F0FF',
   className,
   bodyClassName,
@@ -81,7 +81,7 @@ export const ContrastCard: React.FC<ContrastCardProps> = ({
       id={id}
       aria-label={ariaLabel}
       className={cn(
-        'relative border-2 border-border-high bg-surface-midnight text-white',
+       'relative border border-border-high bg-surface-midnight text-white',
         DENSITY_PADDING[density],
         className,
       )}
@@ -89,33 +89,35 @@ export const ContrastCard: React.FC<ContrastCardProps> = ({
       {showCornerTicks && <CornerTicks color={tickColor} />}
 
       {hasHeader && (
-        <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b-2 border-border-high pb-3">
+        // Stacked on phones: the title (the poll question) gets the full width and
+        // the actions sit underneath it instead of eating its column.
+        <header className="mb-4 flex flex-col gap-3 border-b border-border-high pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
             {eyebrow !== undefined && (
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-accent-cyan">
-                {eyebrow}
-              </p>
+              <p className="font-mono text-xs font-semibold text-accent-cyan">{eyebrow}</p>
             )}
             {title !== undefined && (
-              <h2 className="mt-1 font-mono text-base font-black tracking-tight text-white sm:text-lg">
+              <h2 className="mt-1 text-balance break-words font-mono text-xl font-bold leading-snug tracking-tight text-white sm:text-2xl">
                 {title}
               </h2>
             )}
             {description !== undefined && (
-              <p className="mt-1 max-w-prose font-mono text-xs leading-relaxed text-text-muted">
+              <p className="mt-1 max-w-prose font-mono text-sm leading-relaxed text-text-muted">
                 {description}
               </p>
             )}
           </div>
 
-          {actions !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          {actions !== undefined && (
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div>
+          )}
         </header>
       )}
 
       <div className={cn('min-w-0', bodyClassName)}>{children}</div>
 
       {footer !== undefined && (
-        <footer className="mt-4 border-t-2 border-border-high pt-3">{footer}</footer>
+        <footer className="mt-4 border-t border-border-high pt-3">{footer}</footer>
       )}
     </Element>
   );

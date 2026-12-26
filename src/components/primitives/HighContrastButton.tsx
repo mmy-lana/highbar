@@ -31,18 +31,18 @@ const VARIANT_CLASSES: Readonly<Record<HighContrastButtonVariant, string>> = {
  * dashboard is used on phones with gloves-on thumbs.
  */
 const SIZE_CLASSES: Readonly<Record<HighContrastButtonSize, string>> = {
-  sm: 'min-h-[48px] gap-1.5 px-3 text-[11px]',
+  sm: 'min-h-[48px] gap-1.5 px-3 text-xs',
   md: 'min-h-[48px] gap-2 px-4 text-xs',
   lg: 'min-h-[52px] gap-2.5 px-6 text-sm',
 };
 
 const BASE_CLASSES = [
-  'relative inline-flex min-w-[48px] select-none items-center justify-center rounded-none border-2',
-  'font-mono font-black uppercase tracking-wider',
-  'transition-[transform,background-color,border-color,color] duration-150 ease-out',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
+ 'relative inline-flex min-w-[48px] select-none items-center justify-center rounded-none border',
+ 'font-mono font-black uppercase tracking-wider',
+ 'transition-[transform,background-color,border-color,color] duration-150 ease-out',
+ 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
   // Tactile press feedback plus the 2px offset ring described by the design system.
-  'active:translate-x-[2px] active:translate-y-[2px] active:outline-2 active:outline-offset-2 active:outline-accent-cyan',
+ 'active:translate-x-[2px] active:translate-y-[2px] active:outline-2 active:outline-offset-2 active:outline-accent-cyan',
 ].join(' ');
 
 const Spinner: React.FC = () => (
@@ -87,7 +87,7 @@ export const HighContrastButton: React.FC<HighContrastButtonProps> = ({
         VARIANT_CLASSES[variant],
         fullWidth && 'w-full',
         isDisabled &&
-          'hatch-disabled cursor-not-allowed border-border-strong bg-surface-track text-text-muted',
+         'hatch-disabled cursor-not-allowed border-border-strong bg-surface-track text-text-muted',
         className,
       )}
     >

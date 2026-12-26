@@ -10,6 +10,8 @@ import { LiveVoterFeed } from '../organisms/LiveVoterFeed';
 export interface PollDashboardViewProps {
   readonly poll: PollWithResults;
   readonly onSubmitVote: (optionIds: readonly string[]) => void;
+  /** Engine panel and developer controls, folded into the diagnostics disclosure. */
+  readonly diagnostics?: React.ReactNode;
   readonly isLive?: boolean;
   readonly deviceSummary?: string;
   readonly isRefreshing?: boolean;
@@ -41,6 +43,7 @@ export interface PollDashboardViewProps {
 export const PollDashboardView: React.FC<PollDashboardViewProps> = ({
   poll,
   onSubmitVote,
+  diagnostics,
   isLive = true,
   deviceSummary,
   isRefreshing = false,
@@ -64,6 +67,7 @@ export const PollDashboardView: React.FC<PollDashboardViewProps> = ({
     <div className={className}>
       <PollHeaderSection
         poll={poll}
+        diagnostics={diagnostics}
         deviceSummary={deviceSummary}
         isRefreshing={isRefreshing}
         lastEventSource={lastEventSource}

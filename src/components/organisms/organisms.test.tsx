@@ -37,7 +37,7 @@ describe('PollHeaderSection', () => {
   it('renders identity, totals, leader share and ballot rules', () => {
     const html = renderToStaticMarkup(<PollHeaderSection poll={POLL} />);
 
-    expect(html).toContain('Category // Engineering');
+    expect(html).toContain('Poll · Engineering');
     expect(html).toContain('Which stack should we standardise on?');
     expect(html).toContain('Single choice benchmark poll.');
     expect(html).toContain('Total ballots');
@@ -74,7 +74,7 @@ describe('PollHeaderSection', () => {
       />,
     );
     expect(html).toContain('cross-tab broadcast');
-    expect(html).toContain('synced 12:34:56');
+    expect(html).toContain('updated 12:34:56');
     expect(html).toContain('Chrome 141 on macOS');
   });
 
@@ -341,7 +341,9 @@ describe('PollHeaderSection responsive metric grid (CLEAN-01)', () => {
   it('gives the status and countdown badges a full-width row of their own', () => {
     const html = renderToStaticMarkup(<PollHeaderSection poll={POLL} />);
 
-    expect(html).toContain('col-span-2 flex flex-wrap items-center gap-2 sm:col-span-4');
+    // The status row is its own wrap-friendly line under the question (no longer
+    // a grid cell competing with the question's column).
+    expect(html).toContain('flex flex-wrap items-center gap-2');
     expect(html).toContain('Accepting ballots');
   });
 });

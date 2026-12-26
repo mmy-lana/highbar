@@ -13,9 +13,9 @@ export interface StorageModePresentation {
 }
 
 const MODE_LABELS: Readonly<Record<StorageHealthReport['mode'], string>> = {
-  'supabase-docker': 'Supabase live (docker)',
-  'supabase-cloud': 'Supabase live (cloud)',
-  'offline-mock': 'Offline simulation (broadcast)',
+ 'supabase-docker': 'Supabase live (docker)',
+ 'supabase-cloud': 'Supabase live (cloud)',
+ 'offline-mock': 'Offline simulation (broadcast)',
 };
 
 /**
@@ -109,7 +109,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 border-2 border-border-high bg-surface-midnight p-3 sm:flex-row sm:items-center sm:justify-between',
+       'flex flex-col gap-3 border border-border-high bg-surface-midnight p-3 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -120,10 +120,10 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
           detail={presentation.detail}
           isPulsing={report.status === 'healthy'}
         />
-        <p className="font-mono text-[11px] text-[#b9c4d4]" title={presentation.endpointLabel}>
+        <p className="font-mono text-xs text-[#b9c4d4]" title={presentation.endpointLabel}>
           {truncateEndpoint(presentation.endpointLabel)} · {presentation.realtimeLabel} · checked {checkedLabel}
         </p>
-        <p className="font-mono text-[11px] text-[#b9c4d4]">{report.message}</p>
+        <p className="font-mono text-xs text-[#b9c4d4]">{report.message}</p>
       </div>
 
       {showDeveloperControls && (
@@ -132,7 +132,7 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
             role="group"
             aria-label="Storage engine override"
             aria-controls="storage-telemetry-panel"
-            className="flex items-center gap-1 border-2 border-border-high p-1"
+            className="flex items-center gap-1 border border-border-high p-1"
           >
             {OVERRIDE_OPTIONS.map((option) => {
               const isActive = activeOverride === option.value;
@@ -145,8 +145,8 @@ export const StorageModeIndicator: React.FC<StorageModeIndicatorProps> = ({
                   disabled={isSwitching || onRequestEngine === undefined}
                   onClick={() => onRequestEngine?.(option.value)}
                   className={cn(
-                    'min-h-[48px] px-3 font-mono text-[10px] font-black uppercase tracking-[0.14em]',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
+                   'min-h-[48px] px-3 font-mono text-xs font-black ',
+                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
                     isActive
                       ? 'bg-accent-cyan text-surface-obsidian'
                       : 'bg-surface-track text-[#b9c4d4] hover:text-white',

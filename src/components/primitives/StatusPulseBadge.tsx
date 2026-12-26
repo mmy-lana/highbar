@@ -56,12 +56,12 @@ const TONE_STYLES: Readonly<Record<StatusPulseTone, ToneStyle>> = {
 };
 
 const SIZE_CLASSES: Readonly<Record<StatusPulseSize, string>> = {
-  sm: 'min-h-[32px] gap-2 px-2 py-1 text-[10px]',
-  md: 'min-h-[36px] gap-2.5 px-2.5 py-1.5 text-[11px]',
+  sm: 'min-h-[32px] gap-2 px-2 py-1 text-xs',
+  md: 'min-h-[36px] gap-2.5 px-2.5 py-1.5 text-xs',
 };
 
 /**
- * Engine/status indicator: a pulsing dot plus an uppercase monospace label.
+ * Engine/status indicator: a pulsing dot plus an monospace label.
  * The dot is decorative, so the full state is always carried by the text.
  */
 export const StatusPulseBadge: React.FC<StatusPulseBadgeProps> = ({
@@ -78,7 +78,7 @@ export const StatusPulseBadge: React.FC<StatusPulseBadgeProps> = ({
     <span
       role="status"
       className={cn(
-        'inline-flex items-center rounded-none border',
+       'inline-flex items-center rounded-none border',
         SIZE_CLASSES[size],
         style.frame,
         className,
@@ -87,16 +87,16 @@ export const StatusPulseBadge: React.FC<StatusPulseBadgeProps> = ({
       <span
         aria-hidden="true"
         className={cn(
-          'inline-block h-2.5 w-2.5 shrink-0 rounded-none',
+         'inline-block h-2.5 w-2.5 shrink-0 rounded-none',
           style.dot,
           isPulsing && 'animate-highbar-pulse',
         )}
       />
-      <span className={cn('font-mono font-bold uppercase tracking-[0.16em]', style.text)}>
+      <span className={cn('font-mono font-bold ', style.text)}>
         {label}
       </span>
       {detail !== undefined && (
-        <span className="hidden font-mono text-[10px] normal-case tracking-normal text-text-muted sm:inline">
+        <span className="hidden font-mono text-xs normal-case tracking-normal text-text-muted sm:inline">
           {detail}
         </span>
       )}

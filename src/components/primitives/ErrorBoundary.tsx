@@ -49,12 +49,12 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
       role="alert"
       aria-labelledby="highbar-fault-title"
       className={cn(
-        'backdrop-grid flex min-h-screen flex-col items-center justify-center bg-surface-obsidian px-4 py-10 text-white',
+       'backdrop-grid flex min-h-screen flex-col items-center justify-center bg-surface-obsidian px-4 py-10 text-white',
         className,
       )}
     >
-      <div className="w-full max-w-2xl border-2 border-accent-crimson bg-surface-midnight p-4 sm:p-6">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-accent-crimson">
+      <div className="w-full max-w-2xl border border-accent-crimson bg-surface-midnight p-4 sm:p-6">
+        <p className="font-mono text-xs font-bold text-accent-crimson">
           Critical fault // render aborted
         </p>
         <h1
@@ -69,13 +69,13 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
         </p>
 
         {detail !== '' && (
-          <div className="mt-4 border-2 border-border-high bg-surface-track p-3">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+          <div className="mt-4 border border-border-high bg-surface-track p-3">
+            <p className="font-mono text-xs font-bold text-text-muted">
               Fault detail
             </p>
             <p className="mt-1 break-words font-mono text-xs font-bold text-accent-crimson">{detail}</p>
             {stackLines.length > 0 && (
-              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-text-muted">
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-text-muted">
                 {stackLines.join('\n')}
               </pre>
             )}
@@ -86,20 +86,20 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
           <button
             type="button"
             onClick={onReboot}
-            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 border-2 border-accent-cyan bg-accent-cyan/10 px-4 font-mono text-xs font-black uppercase tracking-[0.16em] text-accent-cyan hover:bg-accent-cyan/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan active:outline-accent-cyan"
+            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 border border-accent-cyan bg-accent-cyan/10 px-4 font-mono text-xs font-black text-accent-cyan hover:bg-accent-cyan/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan active:outline-accent-cyan"
           >
             Reboot Application
           </button>
           <button
             type="button"
             onClick={onPurge}
-            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 border-2 border-accent-crimson bg-accent-crimson/10 px-4 font-mono text-xs font-black uppercase tracking-[0.16em] text-accent-crimson hover:bg-accent-crimson/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan active:outline-accent-cyan"
+            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 border border-accent-crimson bg-accent-crimson/10 px-4 font-mono text-xs font-black text-accent-crimson hover:bg-accent-crimson/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan active:outline-accent-cyan"
           >
             Purge Storage Cache
           </button>
         </div>
 
-        <p className="mt-3 font-mono text-[10px] leading-relaxed text-text-muted">
+        <p className="mt-3 font-mono text-xs leading-relaxed text-text-muted">
           Purging removes this device&apos;s local ballots, the seeded demo dataset and the device identity
           ({APP_STORAGE_KEY_PREFIX}*). On a live Supabase engine, recorded ballots are unaffected.
         </p>

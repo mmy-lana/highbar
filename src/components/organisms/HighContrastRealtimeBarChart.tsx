@@ -37,7 +37,7 @@ const TrendMarker: React.FC<TrendMarkerProps> = ({ gain, direction }) => {
       role="status"
       aria-label={`${isUp ? 'Gained' : 'Lost'} ${Math.abs(gain)} vote${Math.abs(gain) === 1 ? '' : 's'}`}
       className={cn(
-        'inline-flex shrink-0 animate-highbar-flash items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums',
+       'inline-flex shrink-0 animate-highbar-flash items-center gap-1 border px-1.5 py-0.5 font-mono text-xs font-black tabular-nums',
         isUp
           ? 'border-accent-emerald bg-accent-emerald/15 text-accent-emerald'
           : 'border-accent-crimson bg-accent-crimson/15 text-accent-crimson',
@@ -98,9 +98,9 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
       className={className}
       showCornerTicks
     >
-      <div className="mb-4 flex flex-wrap items-end gap-3 border-b-2 border-border-high pb-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3 border-b border-border-high pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+          <p className="font-mono text-xs font-bold text-text-muted">
             Total ballots
           </p>
           <TabularNumericDisplay
@@ -125,7 +125,7 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
       </div>
 
       {sortedOptions.length === 0 ? (
-        <div className="border-2 border-dashed border-border-high p-6 text-center">
+        <div className="border border-dashed border-border-high p-6 text-center">
           {emptyState ?? (
             <p className="font-mono text-xs text-text-muted">{emptyMessage}</p>
           )}
@@ -143,7 +143,7 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                 onMouseEnter={() => handleHighlightChange(option.id)}
                 onMouseLeave={() => handleHighlightChange(null)}
                 className={cn(
-                  'space-y-1.5 border-l-2 pl-2.5 transition-colors duration-150 ease-out',
+                 'space-y-1.5 border-l pl-2.5 transition-colors duration-150 ease-out',
                   isHighlighted ? 'border-accent-cyan bg-surface-raised/40' : 'border-transparent',
                 )}
               >
@@ -165,17 +165,17 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                       {option.text}
                     </span>
                     {option.isLeading && hasBallots && (
-                      <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-surface-obsidian">
+                      <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-xs font-black text-surface-obsidian">
                         Leader
                       </span>
                     )}
                     {option.isTied && hasBallots && (
-                      <span className="shrink-0 border border-accent-amber px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-accent-amber">
+                      <span className="shrink-0 border border-accent-amber px-1.5 py-0.5 font-mono text-xs font-black text-accent-amber">
                         Tie
                       </span>
                     )}
                     {isUserChoice && (
-                      <span className="shrink-0 border border-accent-emerald px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-accent-emerald">
+                      <span className="shrink-0 border border-accent-emerald px-1.5 py-0.5 font-mono text-xs font-black text-accent-emerald">
                         Your vote
                       </span>
                     )}
@@ -193,7 +193,7 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3">
-                    <span className="hidden font-mono text-[11px] text-text-muted sm:inline">
+                    <span className="hidden font-mono text-xs text-text-muted sm:inline">
                       {option.voteCount.toLocaleString()} {option.voteCount === 1 ? 'vote' : 'votes'}
                     </span>
                     <TabularNumericDisplay
@@ -214,7 +214,7 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
                   ariaLabel={`Results for ${option.text}: ${formatPercentage(option.percentage, 1)}%`}
                 />
 
-                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-text-muted">
+                <div className="flex items-center justify-between gap-2 font-mono text-xs text-text-muted">
                   <span>
                     Rank {option.rank} of {sortedOptions.length}
                     {option.isTied && leaderIds.length > 1 ? ' · tied for first' : ''}
@@ -235,7 +235,7 @@ export const HighContrastRealtimeBarChart: React.FC<HighContrastRealtimeBarChart
       )}
 
       {hasUserVoted && (
-        <p className="mt-4 border-t-2 border-border-high pt-3 font-mono text-[11px] text-accent-emerald">
+        <p className="mt-4 border-t border-border-high pt-3 font-mono text-xs text-accent-emerald">
           Ballot recorded for this device. Counts below update automatically as other voters join.
         </p>
       )}

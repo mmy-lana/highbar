@@ -178,19 +178,19 @@ export const CountdownTimerBadge: React.FC<CountdownTimerBadgeProps> = ({
       aria-live={state.isExpired ? 'off' : 'polite'}
       aria-label={`${accessiblePrefix}: ${state.text}`}
       className={cn(
-        'inline-flex min-h-[32px] items-center gap-2 border px-2.5 py-1',
+       'inline-flex min-h-[32px] items-center gap-2 border px-2.5 py-1',
         TONE_FRAME[state.tone],
         className,
       )}
     >
-      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+      <span className="font-mono text-xs font-bold text-text-muted">
         {accessiblePrefix}
       </span>
       <span className={cn('font-mono text-xs font-black tabular-nums', TONE_TEXT[state.tone])}>
         {state.text}
       </span>
       {!state.isExpired && !isOpenEnded && state.tone === 'critical' && (
-        <span className="animate-highbar-pulse font-mono text-[10px] font-black uppercase text-accent-crimson">
+        <span className="animate-highbar-pulse font-mono text-xs font-black text-accent-crimson">
           Final call
         </span>
       )}

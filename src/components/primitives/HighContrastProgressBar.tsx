@@ -58,7 +58,7 @@ export const HighContrastProgressBar: React.FC<HighContrastProgressBarProps> = (
       aria-valuetext={badgeText}
       aria-label={ariaLabel}
       className={cn(
-        'relative w-full overflow-hidden rounded-none border-[1.5px] border-border-high bg-surface-track',
+       'relative w-full overflow-hidden rounded-none border-[1.5px] border-border-high bg-surface-track',
         TRACK_HEIGHT[size],
         className,
       )}
@@ -69,7 +69,7 @@ export const HighContrastProgressBar: React.FC<HighContrastProgressBarProps> = (
       >
         {showInnerBadge && (
           <span
-            className="font-mono text-[11px] font-black tabular-nums tracking-tight"
+            className="font-mono text-xs font-black tabular-nums tracking-tight"
             style={{ color: badgeForeground }}
           >
             {badgeText}

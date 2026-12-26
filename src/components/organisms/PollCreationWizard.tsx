@@ -259,8 +259,8 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
 
   const fieldClasses = (field: string): string =>
     cn(
-      'min-h-[48px] w-full border-2 bg-surface-obsidian px-3 font-mono text-sm text-white',
-      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
+     'min-h-[48px] w-full border bg-surface-obsidian px-3 font-mono text-sm text-white',
+     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
       issueFor(field) !== undefined ? 'border-accent-crimson' : 'border-border-high',
     );
 
@@ -285,13 +285,13 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
             }}
           >
             {visibleIssues.length > 0 && (
-              <div role="alert" className="border-2 border-accent-crimson bg-accent-crimson/10 p-3">
-                <p className="font-mono text-[11px] font-black uppercase tracking-[0.16em] text-accent-crimson">
+              <div role="alert" className="border border-accent-crimson bg-accent-crimson/10 p-3">
+                <p className="font-mono text-xs font-black text-accent-crimson">
                   {visibleIssues.length} field{visibleIssues.length === 1 ? '' : 's'} need attention
                 </p>
                 <ul className="mt-1 space-y-0.5">
                   {visibleIssues.map((issue) => (
-                    <li key={`${issue.field}-${issue.message}`} className="font-mono text-[11px] text-white">
+                    <li key={`${issue.field}-${issue.message}`} className="font-mono text-xs text-white">
                       {issue.message}
                     </li>
                   ))}
@@ -302,7 +302,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
             <div>
               <label
                 htmlFor="wizard-title"
-                className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+                className="mb-1 block font-mono text-xs font-bold text-text-muted"
               >
                 Poll question
               </label>
@@ -317,7 +317,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                 className={fieldClasses('title')}
               />
               {issueFor('title') !== undefined && (
-                <p id="wizard-title-error" className="mt-1 font-mono text-[11px] text-accent-crimson">
+                <p id="wizard-title-error" className="mt-1 font-mono text-xs text-accent-crimson">
                   {issueFor('title')}
                 </p>
               )}
@@ -326,7 +326,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
             <div>
               <label
                 htmlFor="wizard-description"
-                className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+                className="mb-1 block font-mono text-xs font-bold text-text-muted"
               >
                 Description
               </label>
@@ -341,7 +341,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                 className={cn(fieldClasses('description'), 'min-h-[96px] py-2')}
               />
               {issueFor('description') !== undefined && (
-                <p className="mt-1 font-mono text-[11px] text-accent-crimson">{issueFor('description')}</p>
+                <p className="mt-1 font-mono text-xs text-accent-crimson">{issueFor('description')}</p>
               )}
             </div>
 
@@ -349,7 +349,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
               <div>
                 <label
                   htmlFor="wizard-category"
-                  className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+                  className="mb-1 block font-mono text-xs font-bold text-text-muted"
                 >
                   Category
                 </label>
@@ -362,14 +362,14 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                   className={fieldClasses('category')}
                 />
                 {issueFor('category') !== undefined && (
-                  <p className="mt-1 font-mono text-[11px] text-accent-crimson">{issueFor('category')}</p>
+                  <p className="mt-1 font-mono text-xs text-accent-crimson">{issueFor('category')}</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor="wizard-expiry"
-                  className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+                  className="mb-1 block font-mono text-xs font-bold text-text-muted"
                 >
                   Closes at
                 </label>
@@ -382,23 +382,23 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                   aria-invalid={issueFor('expiresAt') !== undefined}
                   className={cn(fieldClasses('expiresAt'), !draft.hasDeadline && 'hatch-disabled opacity-70')}
                 />
-                <label className="mt-2 flex min-h-[48px] items-center gap-2 font-mono text-[11px] text-text-muted">
+                <label className="mt-2 flex min-h-[48px] items-center gap-2 font-mono text-xs text-text-muted">
                   <input
                     type="checkbox"
                     checked={!draft.hasDeadline}
                     onChange={(event) => patchDraft({ hasDeadline: !event.target.checked })}
-                    className="h-4 w-4 border-2 border-border-strong bg-surface-track"
+                    className="h-4 w-4 border border-border-strong bg-surface-track"
                   />
                   No deadline (open ended)
                 </label>
                 {issueFor('expiresAt') !== undefined && (
-                  <p className="mt-1 font-mono text-[11px] text-accent-crimson">{issueFor('expiresAt')}</p>
+                  <p className="mt-1 font-mono text-xs text-accent-crimson">{issueFor('expiresAt')}</p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 border-2 border-border-high bg-surface-track/40 p-3">
-              <label className="flex min-h-[48px] items-center gap-2 font-mono text-[11px] text-white">
+            <div className="flex flex-wrap items-center gap-4 border border-border-high bg-surface-track/40 p-3">
+              <label className="flex min-h-[48px] items-center gap-2 font-mono text-xs text-white">
                 <input
                   type="checkbox"
                   checked={draft.allowMultiple}
@@ -408,13 +408,13 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                       maxChoices: event.target.checked ? Math.max(2, draft.maxChoices) : 1,
                     })
                   }
-                  className="h-4 w-4 border-2 border-border-strong bg-surface-track"
+                  className="h-4 w-4 border border-border-strong bg-surface-track"
                 />
                 Allow multiple choices
               </label>
 
               {draft.allowMultiple && (
-                <label className="flex min-h-[48px] items-center gap-2 font-mono text-[11px] text-white">
+                <label className="flex min-h-[48px] items-center gap-2 font-mono text-xs text-white">
                   Max choices
                   <input
                     type="number"
@@ -422,14 +422,14 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                     max={POLL_LIMITS.maxOptions}
                     value={draft.maxChoices}
                     onChange={(event) => patchDraft({ maxChoices: Number(event.target.value) })}
-                    className="no-spinner h-11 w-20 border-2 border-border-high bg-surface-obsidian px-2 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+                    className="no-spinner h-11 w-20 border border-border-high bg-surface-obsidian px-2 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
                   />
                 </label>
               )}
             </div>
 
             <fieldset className="border-0 p-0">
-              <legend className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+              <legend className="mb-2 font-mono text-xs font-bold text-text-muted">
                 Options ({draft.options.length}/{POLL_LIMITS.maxOptions})
               </legend>
 
@@ -446,7 +446,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           aria-hidden="true"
-                          className="h-6 w-6 shrink-0 border-2 border-border-high"
+                          className="h-6 w-6 shrink-0 border border-border-high"
                           style={{ backgroundColor: nextPaletteColor(index) }}
                           title={PALETTE_ROLES[nextPaletteColor(index)]}
                         />
@@ -462,7 +462,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                           aria-invalid={rowIssue !== undefined}
                           aria-describedby={rowIssue !== undefined ? `wizard-option-${option.id}-error` : undefined}
                           className={cn(
-                            'min-h-[48px] w-full min-w-[180px] flex-1 basis-[180px] border-2 bg-surface-obsidian px-3 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan min-[400px]:w-auto',
+                           'min-h-[48px] w-full min-w-[180px] flex-1 basis-[180px] border bg-surface-obsidian px-3 font-mono text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan min-[400px]:w-auto',
                             rowIssue !== undefined ? 'border-accent-crimson' : 'border-border-high',
                           )}
                         />
@@ -472,7 +472,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                             aria-label={`Move option ${index + 1} up`}
                             disabled={index === 0}
                             onClick={() => moveOption(option.id, -1)}
-                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
                           >
                             ↑
                           </button>
@@ -481,7 +481,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                             aria-label={`Move option ${index + 1} down`}
                             disabled={index === draft.options.length - 1}
                             onClick={() => moveOption(option.id, 1)}
-                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-cyan disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
                           >
                             ↓
                           </button>
@@ -490,7 +490,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                             aria-label={`Remove option ${index + 1}`}
                             disabled={!canRemoveOption}
                             onClick={() => removeOption(option.id)}
-                            className="flex h-12 min-w-12 flex-1 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-crimson hover:text-accent-crimson disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
+                            className="flex h-12 min-w-12 flex-1 items-center justify-center border border-border-high bg-surface-track font-mono text-xs text-white hover:border-accent-crimson hover:text-accent-crimson disabled:cursor-not-allowed disabled:opacity-40 min-[400px]:w-12 min-[400px]:flex-none"
                           >
                             ✕
                           </button>
@@ -499,7 +499,7 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                       {rowIssue !== undefined && (
                         <p
                           id={`wizard-option-${option.id}-error`}
-                          className="mt-1 font-mono text-[11px] text-accent-crimson"
+                          className="mt-1 font-mono text-xs text-accent-crimson"
                         >
                           {rowIssue}
                         </p>
@@ -519,17 +519,17 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
                 + Add option
               </HighContrastButton>
               {issueFor('options') !== undefined && (
-                <p className="mt-2 font-mono text-[11px] text-accent-crimson">{issueFor('options')}</p>
+                <p className="mt-2 font-mono text-xs text-accent-crimson">{issueFor('options')}</p>
               )}
             </fieldset>
 
             {submitError !== null && (
-              <p role="alert" className="border-2 border-accent-crimson bg-accent-crimson/10 p-3 font-mono text-xs text-accent-crimson">
+              <p role="alert" className="border border-accent-crimson bg-accent-crimson/10 p-3 font-mono text-xs text-accent-crimson">
                 {submitError}
               </p>
             )}
 
-            <div className="flex flex-wrap gap-2 border-t-2 border-border-high pt-4">
+            <div className="flex flex-wrap gap-2 border-t border-border-high pt-4">
               <HighContrastButton
                 type="submit"
                 variant="primary"
@@ -548,11 +548,11 @@ export const PollCreationWizard: React.FC<PollCreationWizardProps> = ({
 
       <div className="lg:col-span-5">
         <div className="lg:sticky lg:top-24">
-          <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+          <p className="mb-2 font-mono text-xs font-bold text-text-muted">
             Live preview · synthetic distribution
           </p>
           {previewPoll === null ? (
-            <div className="border-2 border-dashed border-border-high bg-surface-midnight p-6 text-center">
+            <div className="border border-dashed border-border-high bg-surface-midnight p-6 text-center">
               <p className="font-mono text-xs text-text-muted">
                 Fill in the question and at least two options to preview the chart.
               </p>

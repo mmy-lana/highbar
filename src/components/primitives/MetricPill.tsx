@@ -39,11 +39,11 @@ export const MetricPill: React.FC<MetricPillProps> = ({
   return (
     <div
       className={cn(
-        'inline-flex min-h-[48px] flex-col justify-center gap-0.5 border-2 border-border-high bg-surface-midnight px-3 py-2',
+       'inline-flex min-h-[48px] flex-col justify-center gap-0.5 border border-border-high bg-surface-midnight px-3 py-2',
         className,
       )}
     >
-      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted">
+      <span className="font-mono text-xs font-bold text-text-muted">
         {label}
       </span>
 
@@ -62,7 +62,7 @@ export const MetricPill: React.FC<MetricPillProps> = ({
       ) : (
         <span
           className={cn(
-            'font-mono font-black tabular-nums tracking-tight',
+           'font-mono font-black tabular-nums tracking-tight',
             size === 'display' ? 'text-3xl sm:text-4xl' : size === 'xl' ? 'text-2xl' : 'text-sm',
             tone === 'muted' ? 'text-text-muted' : 'text-white',
           )}
@@ -71,7 +71,7 @@ export const MetricPill: React.FC<MetricPillProps> = ({
         </span>
       )}
 
-      {hint !== undefined && <span className="font-mono text-[10px] text-text-muted">{hint}</span>}
+      {hint !== undefined && <span className="font-mono text-xs text-text-muted">{hint}</span>}
     </div>
   );
 };

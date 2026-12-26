@@ -108,7 +108,7 @@ export const PollAnalyticsBreakdown: React.FC<PollAnalyticsBreakdownProps> = ({
         </div>
 
         {stats.tiedCount > 1 && stats.hasBallots && (
-          <p className="mt-3 border-2 border-accent-amber bg-accent-amber/10 p-2 font-mono text-[11px] text-accent-amber">
+          <p className="mt-3 border border-accent-amber bg-accent-amber/10 p-2 font-mono text-xs text-accent-amber">
             {stats.tiedCount} options are tied for first place. The first additional ballot decides the lead.
           </p>
         )}

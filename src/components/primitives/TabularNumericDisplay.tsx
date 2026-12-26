@@ -86,7 +86,7 @@ export const TabularNumericDisplay: React.FC<TabularNumericDisplayProps> = ({
     <span
       key={flashToken}
       className={cn(
-        'inline-flex items-baseline font-mono font-black tabular-nums tracking-tight',
+       'inline-flex items-baseline font-mono font-black tabular-nums tracking-tight',
         SIZE_CLASSES[size],
         TONE_CLASSES[tone],
         flashOnChange && flashToken > 0 && 'animate-highbar-flash',

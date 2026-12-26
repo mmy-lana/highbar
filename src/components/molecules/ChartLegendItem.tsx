@@ -50,9 +50,9 @@ export const ChartLegendItem: React.FC<ChartLegendItemProps> = ({
       onFocus={() => onHighlightChange?.(optionId)}
       onBlur={() => onHighlightChange?.(null)}
       className={cn(
-        'flex min-h-[48px] w-full items-center gap-3 border-2 px-2.5 py-2 text-left',
-        'transition-colors duration-150 ease-out',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
+       'flex min-h-[48px] w-full items-center gap-3 border px-2.5 py-2 text-left',
+       'transition-colors duration-150 ease-out',
+       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan',
         isHighlighted
           ? 'border-accent-cyan bg-surface-raised'
           : 'border-border-high bg-surface-midnight hover:border-border-strong',
@@ -71,18 +71,18 @@ export const ChartLegendItem: React.FC<ChartLegendItemProps> = ({
             {label}
           </span>
           {isLeading && (
-            <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-surface-obsidian">
+            <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-xs font-black text-surface-obsidian">
               Leader
             </span>
           )}
           {isSelected && (
-            <span className="shrink-0 border border-accent-emerald px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-accent-emerald">
+            <span className="shrink-0 border border-accent-emerald px-1.5 py-0.5 font-mono text-xs font-black text-accent-emerald">
               Your vote
             </span>
           )}
         </span>
 
-        <span className="mt-0.5 flex items-center gap-2 font-mono text-[11px] text-text-muted">
+        <span className="mt-0.5 flex items-center gap-2 font-mono text-xs text-text-muted">
           <span>{pluralisedVotes}</span>
           {!isLeading && deltaFromLeader !== undefined && deltaFromLeader > 0 && (
             <span className="text-text-muted">

@@ -160,7 +160,7 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
       className={cn('flex flex-col gap-4', className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-text-muted" id="booth-instruction">
+        <p className="font-mono text-xs text-text-muted" id="booth-instruction">
           {instruction}
         </p>
         <CountdownTimerBadge
@@ -173,18 +173,18 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
       {!isOpen && !hasVoted && (
         <div
           role="status"
-          className="border-2 border-accent-crimson bg-accent-crimson/10 p-3 font-mono text-xs text-accent-crimson"
+          className="border border-accent-crimson bg-accent-crimson/10 p-3 font-mono text-xs text-accent-crimson"
         >
           This poll is closed. Results below are final.
         </div>
       )}
 
       {hasVoted && (
-        <div className="border-2 border-accent-emerald bg-accent-emerald/10 p-3">
-          <p className="font-mono text-xs font-black uppercase tracking-[0.16em] text-accent-emerald">
+        <div className="border border-accent-emerald bg-accent-emerald/10 p-3">
+          <p className="font-mono text-xs font-black text-accent-emerald">
             Ballot recorded
           </p>
-          <p className="mt-1 font-mono text-[11px] text-white">
+          <p className="mt-1 font-mono text-xs text-white">
             {selectedOptionTexts.length > 0
               ? `You voted for: ${selectedOptionTexts.join(', ')}.`
               : 'Your ballot is registered for this device.'}
@@ -205,14 +205,14 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
       {submissionError !== null && submissionError !== '' && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 border-2 border-accent-crimson bg-accent-crimson/10 p-3"
+          className="flex flex-wrap items-center justify-between gap-2 border border-accent-crimson bg-accent-crimson/10 p-3"
         >
           <p className="font-mono text-xs font-bold text-accent-crimson">{submissionError}</p>
           {onDismissError !== undefined && (
             <button
               type="button"
               onClick={onDismissError}
-              className="min-h-[48px] border border-accent-crimson px-3 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+              className="min-h-[48px] border border-accent-crimson px-3 font-mono text-xs font-black text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
             >
               Dismiss
             </button>
@@ -221,7 +221,7 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
       )}
 
       {limitHint !== null && (
-        <p role="status" className="font-mono text-[11px] text-accent-amber">
+        <p role="status" className="font-mono text-xs text-accent-amber">
           {limitHint}
         </p>
       )}
@@ -234,7 +234,7 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
         <legend className="sr-only">{instruction}</legend>
 
         {poll.options.length === 0 && (
-          <p className="border-2 border-dashed border-border-high p-4 font-mono text-xs text-text-muted">
+          <p className="border border-dashed border-border-high p-4 font-mono text-xs text-text-muted">
             This poll has no options to vote on yet.
           </p>
         )}
@@ -270,8 +270,8 @@ export const InteractiveVotingBooth: React.FC<InteractiveVotingBoothProps> = ({
         })}
       </fieldset>
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-2 border-border-high bg-surface-midnight p-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-muted" aria-live="polite">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border border-border-high bg-surface-midnight p-3">
+        <p className="font-mono text-xs text-text-muted" aria-live="polite">
           {selectionSummary}
         </p>
 

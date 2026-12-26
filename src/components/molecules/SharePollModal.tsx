@@ -169,7 +169,7 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
   return (
     <div
       className={cn(
-        'fixed inset-0 z-50 flex items-end justify-center bg-surface-obsidian/85 p-4 sm:items-center',
+       'fixed inset-0 z-50 flex items-end justify-center bg-surface-obsidian/85 p-4 sm:items-center',
         className,
       )}
       onClick={(event) => {
@@ -183,11 +183,11 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
         aria-modal="true"
         aria-labelledby="share-poll-title"
         aria-describedby="share-poll-help"
-        className="w-full max-w-md border-2 border-border-high bg-surface-midnight p-5 sm:p-6"
+        className="w-full max-w-md border border-border-high bg-surface-midnight p-5 sm:p-6"
       >
-        <header className="flex items-start justify-between gap-3 border-b-2 border-border-high pb-3">
+        <header className="flex items-start justify-between gap-3 border-b border-border-high pb-3">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-accent-cyan">
+            <p className="font-mono text-xs font-bold text-accent-cyan">
               Share ballot
             </p>
             <h2
@@ -201,7 +201,7 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-border-high bg-surface-track font-mono text-sm font-black text-white hover:border-accent-crimson hover:text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+            className="flex h-12 w-12 shrink-0 items-center justify-center border border-border-high bg-surface-track font-mono text-sm font-black text-white hover:border-accent-crimson hover:text-accent-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
           >
             ✕
           </button>
@@ -210,7 +210,7 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
         <div className="mt-4 space-y-3">
           <label
             htmlFor="share-poll-url"
-            className="block font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+            className="block font-mono text-xs font-bold text-text-muted"
           >
             Direct link
           </label>
@@ -220,9 +220,9 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
             readOnly
             value={shareUrl}
             onFocus={(event) => event.currentTarget.select()}
-            className="min-h-[48px] w-full border-2 border-border-high bg-surface-obsidian px-3 font-mono text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
+            className="min-h-[48px] w-full border border-border-high bg-surface-obsidian px-3 font-mono text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan"
           />
-          <p id="share-poll-help" className="font-mono text-[11px] text-text-muted">
+          <p id="share-poll-help" className="font-mono text-xs text-text-muted">
             Anyone with this link sees the same live tally. Ballots are de-duplicated per device
             fingerprint, so keep the link inside your team.
           </p>
@@ -245,7 +245,7 @@ export const SharePollModal: React.FC<SharePollModalProps> = ({
         <p
           role="status"
           aria-live="polite"
-          className={cn('mt-3 min-h-[20px] font-mono text-[11px]', FEEDBACK_CLASSES[feedback.tone])}
+          className={cn('mt-3 min-h-[20px] font-mono text-xs', FEEDBACK_CLASSES[feedback.tone])}
         >
           {feedback.message}
         </p>

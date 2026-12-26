@@ -127,8 +127,8 @@ export const LiveVoterFeed: React.FC<LiveVoterFeedProps> = ({
 
   if (error !== null) {
     return (
-      <ContrastCard eyebrow="Live activity" title="Voter stream" density="compact" tickColor="#FF2A5F" className={className}>
-        <div role="alert" className="border-2 border-accent-crimson bg-accent-crimson/10 p-3">
+      <ContrastCard eyebrow="Recent activity" title="Voter stream" density="compact" tickColor="#FF2A5F" className={className}>
+        <div role="alert" className="border border-accent-crimson bg-accent-crimson/10 p-3">
           <p className="font-mono text-xs text-accent-crimson">{error}</p>
         </div>
       </ContrastCard>
@@ -137,7 +137,7 @@ export const LiveVoterFeed: React.FC<LiveVoterFeedProps> = ({
 
   return (
     <ContrastCard
-      eyebrow="Live activity"
+      eyebrow="Recent activity"
       title="Voter stream"
       density="compact"
       tickColor="#00FF88"
@@ -146,7 +146,7 @@ export const LiveVoterFeed: React.FC<LiveVoterFeedProps> = ({
       actions={
         <StatusPulseBadge
           label={isLoading ? 'Loading' : `${events.length} recent`}
-          tone={isLoading ? 'offline' : 'live'}
+          tone={isLoading ? 'offline' : 'simulated'}
           isPulsing={isLoading}
         />
       }
@@ -163,7 +163,7 @@ export const LiveVoterFeed: React.FC<LiveVoterFeedProps> = ({
           {events.map((event) => (
             <li
               key={event.id}
-              className="flex items-center gap-2.5 border-2 border-border-high bg-surface-obsidian px-2.5 py-2"
+              className="flex items-center gap-2.5 border border-border-high bg-surface-obsidian px-2.5 py-2"
             >
               <span
                 aria-hidden="true"
@@ -174,11 +174,11 @@ export const LiveVoterFeed: React.FC<LiveVoterFeedProps> = ({
                 <span className="block truncate font-mono text-xs font-bold text-white" title={event.optionText}>
                   {event.optionText}
                 </span>
-                <span className="block font-mono text-[10px] text-text-muted">
+                <span className="block font-mono text-xs text-text-muted">
                   fingerprint {event.fingerprintPreview} · {event.source}
                 </span>
               </span>
-              <span className="shrink-0 font-mono text-[10px] tabular-nums text-text-muted">
+              <span className="shrink-0 font-mono text-xs tabular-nums text-text-muted">
                 {formatRelativeTime(event.createdAt, tickNow)}
               </span>
             </li>

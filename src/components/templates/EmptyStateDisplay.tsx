@@ -52,12 +52,12 @@ export const EmptyStateDisplay: React.FC<EmptyStateDisplayProps> = ({
     <div
       role="status"
       className={cn(
-        'flex flex-col items-center gap-3 border-2 border-dashed bg-surface-midnight p-6 text-center sm:p-10',
+       'flex flex-col items-center gap-3 border border-dashed bg-surface-midnight p-6 text-center sm:p-10',
         TONE_FRAME[tone],
         className,
       )}
     >
-      <p className={cn('font-mono text-[10px] font-bold uppercase tracking-[0.22em]', TONE_TEXT[tone])}>
+      <p className={cn('font-mono text-xs font-bold ', TONE_TEXT[tone])}>
         {eyebrow}
       </p>
       <h2 className="font-mono text-base font-black tracking-tight text-white sm:text-lg">{title}</h2>
@@ -80,7 +80,7 @@ export const EmptyStateDisplay: React.FC<EmptyStateDisplayProps> = ({
         </div>
       )}
 
-      {hint !== undefined && <p className="font-mono text-[11px] text-text-muted">{hint}</p>}
+      {hint !== undefined && <p className="font-mono text-xs text-text-muted">{hint}</p>}
     </div>
   );
 };

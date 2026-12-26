@@ -44,14 +44,14 @@ export const VoteOptionCheckboxCard: React.FC<VoteOptionCheckboxCardProps> = ({
     <label
       title={title}
       className={cn(
-        'group relative flex min-h-[64px] w-full cursor-pointer select-none items-center gap-3 border-2 p-3 sm:p-4',
-        'transition-colors duration-150 ease-out',
-        'has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent-cyan has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface-obsidian',
+       'group relative flex min-h-[64px] w-full cursor-pointer select-none items-center gap-3 border p-3 sm:p-4',
+       'transition-colors duration-150 ease-out',
+       'has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent-cyan has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface-obsidian',
         isSelected
           ? 'border-accent-emerald bg-accent-emerald/10'
           : 'border-border-high bg-surface-midnight hover:border-border-strong hover:bg-surface-raised',
         isInteractiveDisabled &&
-          'hatch-disabled cursor-not-allowed border-border-strong bg-surface-track hover:border-border-strong hover:bg-surface-track',
+         'hatch-disabled cursor-not-allowed border-border-strong bg-surface-track hover:border-border-strong hover:bg-surface-track',
         className,
       )}
     >
@@ -67,12 +67,12 @@ export const VoteOptionCheckboxCard: React.FC<VoteOptionCheckboxCardProps> = ({
       <span
         aria-hidden="true"
         className={cn(
-          'flex h-6 w-6 shrink-0 items-center justify-center border-2',
+         'flex h-6 w-6 shrink-0 items-center justify-center border',
           isSelected ? 'border-accent-emerald bg-accent-emerald' : 'border-border-strong bg-surface-track',
         )}
       >
         {isSelected && (
-          <span className="font-mono text-[11px] font-black leading-none text-surface-obsidian">
+          <span className="font-mono text-xs font-black leading-none text-surface-obsidian">
             {selectionIndex !== undefined ? selectionIndex : '✓'}
           </span>
         )}
@@ -89,19 +89,19 @@ export const VoteOptionCheckboxCard: React.FC<VoteOptionCheckboxCardProps> = ({
             {option.text}
           </span>
           {option.isLeading && option.voteCount > 0 && (
-            <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-surface-obsidian">
+            <span className="shrink-0 bg-accent-amber px-1.5 py-0.5 font-mono text-xs font-black text-surface-obsidian">
               Leader
             </span>
           )}
         </span>
 
         {isSelected && (
-          <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.16em] text-accent-emerald">
+          <span className="mt-1 block font-mono text-xs text-accent-emerald">
             Choice {selectionIndex ?? 1} of {maxChoices}
           </span>
         )}
         {isLimitReached && (
-          <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.16em] text-accent-amber">
+          <span className="mt-1 block font-mono text-xs text-accent-amber">
             {limitMessage}
           </span>
         )}
@@ -115,7 +115,7 @@ export const VoteOptionCheckboxCard: React.FC<VoteOptionCheckboxCardProps> = ({
               size="sm"
               ariaLabel={`Results for ${option.text}: ${formatPercentage(option.percentage, 1)}%`}
             />
-            <span className="mt-1 block font-mono text-[11px] text-text-muted">
+            <span className="mt-1 block font-mono text-xs text-text-muted">
               {option.voteCount.toLocaleString()} {option.voteCount === 1 ? 'vote' : 'votes'} ·{' '}
               {formatPercentage(option.percentage, 1)}%
             </span>
